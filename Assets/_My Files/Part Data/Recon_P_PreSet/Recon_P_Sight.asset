@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 21382d21535184c4ebfc9828f4896998, type: 3}
   m_Name: Recon_P_Sight
   m_EditorClassIdentifier: Assembly-CSharp::VRWeaponSimulator.PartData
-  partName: Recon_P_Sight
+  partName: Recon P Sight
   type: 4
-  description: 
-  weight: 1
+  description: Low-profile protective iron sight blade designed for fast target acquisition.
+  weight: 0.11

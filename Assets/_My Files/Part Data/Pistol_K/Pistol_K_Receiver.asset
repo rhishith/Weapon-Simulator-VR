@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 21382d21535184c4ebfc9828f4896998, type: 3}
   m_Name: Pistol_K_Receiver
   m_EditorClassIdentifier: Assembly-CSharp::VRWeaponSimulator.PartData
-  partName: Pistol_K_Receiver
+  partName: Pistol K Receiver
   type: 7
-  description: 
-  weight: 1
+  description: Core structural frame uniting the barrel, action, fire control group, and furniture.
+  weight: 0.28

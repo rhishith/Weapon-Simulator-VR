@@ -10,9 +10,9 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 21382d21535184c4ebfc9828f4896998, type: 3}
-  m_Name: SMG_N_Tigger
+  m_Name: SMG_N_Trigger
   m_EditorClassIdentifier: Assembly-CSharp::VRWeaponSimulator.PartData
-  partName: SMG_N_Tigger
+  partName: SMG N Trigger
   type: 8
-  description: 
-  weight: 1
+  description: Crisp single-stage trigger pack with internal safety engagement surfaces.
+  weight: 0.14

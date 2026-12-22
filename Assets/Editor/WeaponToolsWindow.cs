@@ -126,6 +126,8 @@ public class WeaponFullAutoBuilder : EditorWindow
 
         SetupRealisticDependencies(weaponBase, socketsRoot);
         SetupRootWeaponInteractable(instance, weaponBase, partsRoot);
+        AddIfMissing<WeaponInputBridge>(instance);
+        AddIfMissing<WeaponExplodedView>(instance);
 
         weaponBase.AutoCollectParts();
         weaponBase.AutoFindSpecialComponents();
@@ -515,7 +517,7 @@ public class WeaponFullAutoBuilder : EditorWindow
         if (name.Contains("Sight") || name.Contains("Optic")) return PartType.Sight;
         if (name.Contains("Grip") || name.Contains("Bipod")) return PartType.Grip;
         if (name.Contains("Receiver")) return PartType.Receiver;
-        if (name.Contains("Trigger") || name.Contains("Tigger")) return PartType.Trigger;
+        if (name.Contains("Trigger")) return PartType.Trigger;
         if (name.Contains("Rail")) return PartType.Rail;
         if (name.Contains("Barrel")) return PartType.Barrel;
         if (name.Contains("Muzzle") || name.Contains("Brake")) return PartType.Muzzle;

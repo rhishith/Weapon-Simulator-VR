@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 21382d21535184c4ebfc9828f4896998, type: 3}
   m_Name: SMG_F_Muzzle
   m_EditorClassIdentifier: Assembly-CSharp::VRWeaponSimulator.PartData
-  partName: SMG_F_Muzzle
+  partName: SMG F Muzzle
   type: 6
-  description: 
-  weight: 1
+  description: Ported muzzle device redirecting high-pressure gases to dampen recoil and rise.
+  weight: 0.12

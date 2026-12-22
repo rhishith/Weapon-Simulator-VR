@@ -16,6 +16,10 @@ namespace VRWeaponSimulator
         [Header("Info")]
         public string weaponName;
 
+        [Header("Audio Profile (Optional)")]
+        [Tooltip("Assign a WeaponAudioProfile to override procedural sounds with real foley .wav clips.")]
+        public WeaponAudioProfile audioProfile;
+
         [Header("Assembly Rules")]
         public AssemblyMode assemblyMode = AssemblyMode.FreeSandbox;
 
@@ -39,14 +43,60 @@ namespace VRWeaponSimulator
         public UnityEvent onWeaponIncomplete;
         public UnityEvent onWeaponChambered;
         public UnityEvent onMagazineEjected;
+        public UnityEvent<WeaponPart> onPartAttached;
+        public UnityEvent<WeaponPart> onPartDetached;
+        public UnityEvent<WeaponSocket, string> onBlockedAttempt;
 
         private const string PartsRootName = "Parts";
         private const string SocketsRootName = "Sockets";
+        private WeaponSocket[] _cachedSockets;
 
         private void Awake()
         {
             AutoCollectParts();
             AutoFindSpecialComponents();
+        }
+
+        public WeaponSocket[] GetSockets()
+        {
+            if (_cachedSockets == null || _cachedSockets.Length == 0)
+            {
+                Transform socketsRoot = transform.Find(SocketsRootName);
+                _cachedSockets = socketsRoot != null
+                    ? socketsRoot.GetComponentsInChildren<WeaponSocket>(true)
+                    : GetComponentsInChildren<WeaponSocket>(true);
+            }
+            return _cachedSockets;
+        }
+
+        public void InvalidateSocketCache()
+        {
+            _cachedSockets = null;
+        }
+
+        public bool IsPartAttached(WeaponPart part)
+        {
+            return part != null && attachedParts.Contains(part);
+        }
+
+        public string GetMissingPrerequisiteNames(WeaponSocket socket)
+        {
+            if (socket == null || socket.requiredSockets == null || socket.requiredSockets.Count == 0)
+                return string.Empty;
+
+            List<string> missing = null;
+            for (int i = 0; i < socket.requiredSockets.Count; i++)
+            {
+                var req = socket.requiredSockets[i];
+                if (req == null || req.hasSelection) continue;
+                missing ??= new List<string>();
+                string label = req.expectedPart != null && req.expectedPart.data != null && !string.IsNullOrEmpty(req.expectedPart.data.partName)
+                    ? req.expectedPart.data.partName
+                    : req.name;
+                missing.Add(label);
+            }
+
+            return missing != null && missing.Count > 0 ? string.Join(", ", missing) : string.Empty;
         }
 
         private void Start()
@@ -142,15 +192,18 @@ namespace VRWeaponSimulator
             if (!attachedParts.Contains(part))
             {
                 attachedParts.Add(part);
+                onPartAttached?.Invoke(part);
                 UpdateAssemblyState();
             }
         }
 
         public void UnregisterPart(WeaponPart part)
         {
+            if (part == null) return;
             if (attachedParts.Contains(part))
             {
                 attachedParts.Remove(part);
+                onPartDetached?.Invoke(part);
                 UpdateAssemblyState();
             }
         }

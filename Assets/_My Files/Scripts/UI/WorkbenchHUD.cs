@@ -25,8 +25,13 @@ namespace VRWeaponSimulator.UI
         public Vector3 weaponSpawnEulerAngles = new Vector3(0f, 90f, 0f);
 
         [Header("Weapon Catalog")]
+        public WeaponCatalog weaponCatalog;
         public List<GameObject> availableWeaponPrefabs = new List<GameObject>();
         public int currentWeaponIndex = 0;
+
+        [Header("Workbench Systems")]
+        public WeaponPartsTray partsTray;
+        public WeaponTutorialController tutorialController;
 
         [Header("Header UI")]
         public TMP_Text weaponNameText;
@@ -46,6 +51,8 @@ namespace VRWeaponSimulator.UI
         [Header("Control Buttons Text")]
         public TMP_Text modeButtonText;
         public TMP_Text ghostButtonText;
+        public TMP_Text explodedButtonText;
+        public TMP_Text tutorialButtonText;
 
         [Header("Weapon Tab Buttons")]
         public List<Button> weaponTabButtons = new List<Button>();
@@ -61,11 +68,26 @@ namespace VRWeaponSimulator.UI
         private bool _currentlyInspectedIsHeld;
         private Button _ejectMagButton;
         private GhostDisplayMode _currentGhostMode = GhostDisplayMode.Proximity;
+        private string _blockedAlertText;
+        private float _blockedAlertUntil;
 
         private void Start()
         {
             if (targetWeapon == null)
                 targetWeapon = FindAnyObjectByType<WeaponBase>();
+
+            if (partsTray == null)
+                partsTray = FindAnyObjectByType<WeaponPartsTray>();
+
+            if (tutorialController == null)
+                tutorialController = GetComponent<WeaponTutorialController>();
+
+            if (tutorialController != null)
+            {
+                tutorialController.BindWeapon(targetWeapon);
+                tutorialController.onTutorialUpdated.RemoveListener(OnTutorialUpdated);
+                tutorialController.onTutorialUpdated.AddListener(OnTutorialUpdated);
+            }
 
             SyncCurrentWeaponIndex();
             EnsureButtonBindings();
@@ -118,6 +140,8 @@ namespace VRWeaponSimulator.UI
             BindActionButtonByName("Btn_CycleBolt", CycleBoltAction);
             BindActionButtonByName("Btn_ToggleMode", ToggleAssemblyMode);
             BindActionButtonByName("Btn_ToggleGhosts", CycleGhostMode);
+            BindActionButtonByName("Btn_ExplodedView", ToggleExplodedView);
+            BindActionButtonByName("Btn_Tutorial", ToggleTutorial);
         }
 
         private Button BindActionButtonByName(string objectName, UnityEngine.Events.UnityAction action)
@@ -155,11 +179,13 @@ namespace VRWeaponSimulator.UI
             targetWeapon.onWeaponIncomplete.RemoveListener(UpdateDisplay);
             targetWeapon.onWeaponChambered.RemoveListener(UpdateDisplay);
             targetWeapon.onMagazineEjected.RemoveListener(UpdateDisplay);
+            targetWeapon.onBlockedAttempt.RemoveListener(OnBlockedAttempt);
 
             targetWeapon.onWeaponFullyAssembled.AddListener(UpdateDisplay);
             targetWeapon.onWeaponIncomplete.AddListener(UpdateDisplay);
             targetWeapon.onWeaponChambered.AddListener(UpdateDisplay);
             targetWeapon.onMagazineEjected.AddListener(UpdateDisplay);
+            targetWeapon.onBlockedAttempt.AddListener(OnBlockedAttempt);
         }
 
         private void UnregisterWeaponEvents()
@@ -170,10 +196,32 @@ namespace VRWeaponSimulator.UI
             targetWeapon.onWeaponIncomplete.RemoveListener(UpdateDisplay);
             targetWeapon.onWeaponChambered.RemoveListener(UpdateDisplay);
             targetWeapon.onMagazineEjected.RemoveListener(UpdateDisplay);
+            targetWeapon.onBlockedAttempt.RemoveListener(OnBlockedAttempt);
+        }
+
+        private void OnBlockedAttempt(WeaponSocket socket, string missingNames)
+        {
+            _blockedAlertText = string.IsNullOrEmpty(missingNames)
+                ? "Prerequisite part required first."
+                : $"Requires first: <b>{missingNames}</b>";
+            _blockedAlertUntil = Time.time + 3.0f;
+            UpdateTelemetryDisplay();
+        }
+
+        private void OnTutorialUpdated()
+        {
+            UpdateDisplay();
+            UpdateTelemetryDisplay();
         }
 
         private void Update()
         {
+            if (!string.IsNullOrEmpty(_blockedAlertText) && Time.time >= _blockedAlertUntil)
+            {
+                _blockedAlertText = null;
+                UpdateTelemetryDisplay();
+            }
+
             CheckHeldPartInspection();
         }
 
@@ -299,6 +347,19 @@ namespace VRWeaponSimulator.UI
                 }
             }
 
+            if (explodedButtonText != null)
+            {
+                var exploded = targetWeapon.GetComponent<WeaponExplodedView>();
+                bool isExploded = exploded != null && exploded.IsExploded;
+                explodedButtonText.text = isExploded ? "EXPLODED: ON" : "EXPLODED VIEW";
+            }
+
+            if (tutorialButtonText != null)
+            {
+                bool active = tutorialController != null && tutorialController.IsActive;
+                tutorialButtonText.text = active ? "TUTORIAL: ON" : "GUIDED TUTORIAL";
+            }
+
             if (_ejectMagButton != null)
             {
                 _ejectMagButton.interactable = targetWeapon.magazineSocket != null;
@@ -322,8 +383,30 @@ namespace VRWeaponSimulator.UI
         {
             if (telemetryTitleText == null) return;
 
+            if (!string.IsNullOrEmpty(_blockedAlertText))
+            {
+                telemetryTitleText.text = "ASSEMBLY ORDER LOCKED";
+                if (telemetryTypeBadgeText != null) telemetryTypeBadgeText.text = "[ REALISTIC MODE ]";
+                if (telemetryWeightText != null)
+                    telemetryWeightText.text = targetWeapon != null ? $"Total: <b>{GetAttachedWeaponMass():F2} kg</b>" : "Mass: --";
+                if (telemetryStatusText != null) telemetryStatusText.text = "Status: <color=#FF5A52>Blocked Prerequisite</color>";
+                if (telemetryDescriptionText != null) telemetryDescriptionText.text = _blockedAlertText;
+                return;
+            }
+
             if (_currentlyInspectedPart == null)
             {
+                if (tutorialController != null && (tutorialController.IsActive || tutorialController.CurrentPhase == TutorialPhase.Complete))
+                {
+                    telemetryTitleText.text = tutorialController.CurrentPhase == TutorialPhase.Complete ? "TRAINING COMPLETE" : "GUIDED ARMORER TUTORIAL";
+                    if (telemetryTypeBadgeText != null) telemetryTypeBadgeText.text = $"[ {tutorialController.CurrentPhase.ToString().ToUpper()} ]";
+                    if (telemetryWeightText != null)
+                        telemetryWeightText.text = targetWeapon != null ? $"Total: <b>{GetAttachedWeaponMass():F2} kg</b>" : "Mass: --";
+                    if (telemetryStatusText != null) telemetryStatusText.text = "Mode: <color=#00E5FF>Step-by-Step Guide</color>";
+                    if (telemetryDescriptionText != null) telemetryDescriptionText.text = tutorialController.CurrentInstruction;
+                    return;
+                }
+
                 telemetryTitleText.text = "COMPONENT TELEMETRY";
                 if (telemetryTypeBadgeText != null) telemetryTypeBadgeText.text = "[STANDBY]";
                 if (telemetryWeightText != null)
@@ -381,6 +464,13 @@ namespace VRWeaponSimulator.UI
 
         private string GetFormattedWeaponName(string rawName)
         {
+            if (weaponCatalog != null)
+            {
+                var entry = weaponCatalog.FindByPrefabName(rawName);
+                if (entry != null && !string.IsNullOrEmpty(entry.displayName))
+                    return entry.displayName;
+            }
+
             if (rawName.Contains("AR_B")) return "AR-15 CQB CARBINE (AR_B)";
             if (rawName.Contains("AR_C")) return "AR-15 MODULAR RIFLE (AR_C)";
             if (rawName.Contains("Pistol_G")) return "TACTICAL 9MM PISTOL (Pistol_G)";
@@ -395,6 +485,13 @@ namespace VRWeaponSimulator.UI
 
         private string GetWeaponCategory(string rawName)
         {
+            if (weaponCatalog != null)
+            {
+                var entry = weaponCatalog.FindByPrefabName(rawName);
+                if (entry != null && !string.IsNullOrEmpty(entry.categoryLine))
+                    return entry.categoryLine;
+            }
+
             if (rawName.Contains("AR_")) return "ASSAULT RIFLE  |  5.56x45mm NATO  |  SEMI / AUTO";
             if (rawName.Contains("Pistol_")) return "SIDEARM HANDGUN  |  9x19mm PARABELLUM  |  SEMI";
             if (rawName.Contains("Recon_")) return "SNIPER PLATFORM  |  7.62x51mm NATO  |  BOLT ACTION";
@@ -417,6 +514,7 @@ namespace VRWeaponSimulator.UI
 
             UnregisterWeaponEvents();
             _currentlyInspectedPart = null;
+            _blockedAlertText = null;
 
             // Destroy current weapon on table safely
             if (targetWeapon != null)
@@ -432,6 +530,9 @@ namespace VRWeaponSimulator.UI
             targetWeapon = newInstance.GetComponent<WeaponBase>();
             if (targetWeapon == null)
                 targetWeapon = newInstance.AddComponent<WeaponBase>();
+
+            if (tutorialController != null)
+                tutorialController.BindWeapon(targetWeapon);
 
             RegisterWeaponEvents();
             ApplyGhostMode();
@@ -486,6 +587,10 @@ namespace VRWeaponSimulator.UI
         {
             if (targetWeapon == null) return;
 
+            var exploded = targetWeapon.GetComponent<WeaponExplodedView>();
+            if (exploded != null && exploded.IsExploded)
+                exploded.SetExploded(false);
+
             Transform socketsRoot = targetWeapon.transform.Find("Sockets");
             if (socketsRoot == null) return;
 
@@ -497,22 +602,32 @@ namespace VRWeaponSimulator.UI
                 var part = socket.firstInteractableSelected;
                 socket.interactionManager.SelectExit((UnityEngine.XR.Interaction.Toolkit.Interactors.IXRSelectInteractor)socket, (UnityEngine.XR.Interaction.Toolkit.Interactables.IXRSelectInteractable)part);
 
-                if (part.transform.TryGetComponent<Rigidbody>(out var rb))
+                if (partsTray == null && part.transform.TryGetComponent<Rigidbody>(out var rb))
                 {
                     rb.isKinematic = false;
                     rb.linearVelocity = (Random.insideUnitSphere + Vector3.up * 0.5f) * 0.3f;
                 }
             }
 
+            if (partsTray != null)
+                partsTray.AssignAndArrangeParts(targetWeapon);
+
             targetWeapon.isChambered = false;
             UpdateDisplay();
-            WeaponSoundManager.PlayAtPoint(WeaponSoundManager.MagEjectClip, transform.position, 0.8f);
+            WeaponSoundManager.PlayFromProfile(targetWeapon.audioProfile, WeaponSoundType.MagEject, transform.position, 0.8f);
             Debug.Log($"[WorkbenchHUD] Field stripped {targetWeapon.weaponName}");
         }
 
         public void AssembleAllParts()
         {
             if (targetWeapon == null) return;
+
+            var exploded = targetWeapon.GetComponent<WeaponExplodedView>();
+            if (exploded != null && exploded.IsExploded)
+                exploded.SetExploded(false);
+
+            if (partsTray != null)
+                partsTray.ClearTraySlots(targetWeapon);
 
             Transform socketsRoot = targetWeapon.transform.Find("Sockets");
             if (socketsRoot == null) return;
@@ -585,6 +700,41 @@ namespace VRWeaponSimulator.UI
             UpdateDisplay();
             WeaponSoundManager.PlayAtPoint(WeaponSoundManager.SnapClip, transform.position, 0.7f);
             Debug.Log($"[WorkbenchHUD] Switched mode to: {targetWeapon.assemblyMode}");
+        }
+
+        public void ToggleExplodedView()
+        {
+            if (targetWeapon == null) return;
+
+            var exploded = targetWeapon.GetComponent<WeaponExplodedView>();
+            if (exploded == null)
+                exploded = targetWeapon.gameObject.AddComponent<WeaponExplodedView>();
+
+            exploded.ToggleExploded();
+            UpdateDisplay();
+        }
+
+        public void ToggleTutorial()
+        {
+            if (targetWeapon == null) return;
+
+            if (tutorialController == null)
+            {
+                tutorialController = GetComponent<WeaponTutorialController>();
+                if (tutorialController == null)
+                    tutorialController = gameObject.AddComponent<WeaponTutorialController>();
+                tutorialController.onTutorialUpdated.RemoveListener(OnTutorialUpdated);
+                tutorialController.onTutorialUpdated.AddListener(OnTutorialUpdated);
+            }
+
+            var exploded = targetWeapon.GetComponent<WeaponExplodedView>();
+            if (exploded != null && exploded.IsExploded)
+                exploded.SetExploded(false);
+
+            tutorialController.BindWeapon(targetWeapon);
+            tutorialController.ToggleTutorial();
+            UpdateDisplay();
+            UpdateTelemetryDisplay();
         }
 
         public void CycleGhostMode()

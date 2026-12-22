@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 21382d21535184c4ebfc9828f4896998, type: 3}
   m_Name: ShotGun_C_Barrel
   m_EditorClassIdentifier: Assembly-CSharp::VRWeaponSimulator.PartData
-  partName: ShotGun_C_Barrel
+  partName: ShotGun C Barrel
   type: 1
-  description: 
-  weight: 1
+  description: Thick-walled 12-gauge smoothbore cylinder barrel rated for magnum pressure loads.
+  weight: 0.92

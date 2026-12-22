@@ -1,0 +1,96 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3d1fed47963618c49909ed872a63308c, type: 3}
+  m_Name: WeaponCatalog
+  m_EditorClassIdentifier: Assembly-CSharp::VRWeaponSimulator.WeaponCatalog
+  weapons:
+  - id: AR_B
+    displayName: AR-15 CQB CARBINE (AR_B)
+    shortLabel: AR-B
+    categoryLine: ASSAULT RIFLE  |  5.56x45mm NATO  |  SEMI / AUTO
+    prefab: {fileID: 1474718863484264977, guid: fe29d23eef5c01641957028ba78c11c0, type: 3}
+    audioProfile: {fileID: 0}
+    hasDetachableMagazine: 1
+    spawnPosition: {x: 0, y: 1.16, z: 0.8}
+    spawnEulerAngles: {x: 0, y: 90, z: 0}
+  - id: AR_C
+    displayName: AR-15 MODULAR RIFLE (AR_C)
+    shortLabel: AR-C
+    categoryLine: ASSAULT RIFLE  |  5.56x45mm NATO  |  SEMI / AUTO
+    prefab: {fileID: 7992087582089663792, guid: 4008e354d1985d34ea2296a9c2f66ea3, type: 3}
+    audioProfile: {fileID: 0}
+    hasDetachableMagazine: 1
+    spawnPosition: {x: 0, y: 1.16, z: 0.8}
+    spawnEulerAngles: {x: 0, y: 90, z: 0}
+  - id: Pistol_G
+    displayName: TACTICAL 9MM PISTOL (Pistol_G)
+    shortLabel: Pistol-G
+    categoryLine: SIDEARM HANDGUN  |  9x19mm PARABELLUM  |  SEMI
+    prefab: {fileID: 6113690316369667504, guid: 1194693058a20aa419828bd109877400, type: 3}
+    audioProfile: {fileID: 0}
+    hasDetachableMagazine: 1
+    spawnPosition: {x: 0, y: 1.16, z: 0.8}
+    spawnEulerAngles: {x: 0, y: 90, z: 0}
+  - id: Pistol_K
+    displayName: COMPACT COMBAT PISTOL (Pistol_K)
+    shortLabel: Pistol-K
+    categoryLine: SIDEARM HANDGUN  |  9x19mm PARABELLUM  |  SEMI
+    prefab: {fileID: 6294559706124939317, guid: ce7941afcef4913448d5720d0bb333a7, type: 3}
+    audioProfile: {fileID: 0}
+    hasDetachableMagazine: 1
+    spawnPosition: {x: 0, y: 1.16, z: 0.8}
+    spawnEulerAngles: {x: 0, y: 90, z: 0}
+  - id: Recon_P_PreSet
+    displayName: RECON-P PRECISION SNIPER
+    shortLabel: Recon-P
+    categoryLine: SNIPER PLATFORM  |  7.62x51mm NATO  |  BOLT ACTION
+    prefab: {fileID: 1788204552199983145, guid: c584d3161521e0c42b7fd4dfd7df57c3, type: 3}
+    audioProfile: {fileID: 0}
+    hasDetachableMagazine: 1
+    spawnPosition: {x: 0, y: 1.16, z: 0.8}
+    spawnEulerAngles: {x: 0, y: 90, z: 0}
+  - id: ShotGun_C
+    displayName: COMBAT PUMP SHOTGUN (ShotGun_C)
+    shortLabel: ShotGun-C
+    categoryLine: SHOTGUN PLATFORM  |  12 GAUGE  |  MAG-FED PUMP
+    prefab: {fileID: 3812019833404661175, guid: 5493ec0935b4a804ca358eb78be4f3ae, type: 3}
+    audioProfile: {fileID: 0}
+    hasDetachableMagazine: 1
+    spawnPosition: {x: 0, y: 1.16, z: 0.8}
+    spawnEulerAngles: {x: 0, y: 90, z: 0}
+  - id: ShotGun_E
+    displayName: ENFORCER TACTICAL SHOTGUN (ShotGun_E)
+    shortLabel: ShotGun-E
+    categoryLine: SHOTGUN PLATFORM  |  12 GAUGE  |  TUBE-FED PUMP
+    prefab: {fileID: 1110187248000928824, guid: 807493689b55f8948a61372daded12ba, type: 3}
+    audioProfile: {fileID: 0}
+    hasDetachableMagazine: 0
+    spawnPosition: {x: 0, y: 1.16, z: 0.8}
+    spawnEulerAngles: {x: 0, y: 90, z: 0}
+  - id: SMG_F
+    displayName: SUBMACHINE GUN MK-F (SMG_F)
+    shortLabel: SMG-F
+    categoryLine: SUBMACHINE GUN  |  9x19mm  |  HIGH CYCLIC RATE
+    prefab: {fileID: 3169932968481409591, guid: d16ee2b24464479438bc41be5c0c91b3, type: 3}
+    audioProfile: {fileID: 0}
+    hasDetachableMagazine: 1
+    spawnPosition: {x: 0, y: 1.16, z: 0.8}
+    spawnEulerAngles: {x: 0, y: 90, z: 0}
+  - id: SMG_N
+    displayName: COMPACT PDW SUBMACHINE (SMG_N)
+    shortLabel: SMG-N
+    categoryLine: PERSONAL DEFENSE  |  9x19mm  |  HIGH CYCLIC RATE
+    prefab: {fileID: 7911580296712933810, guid: 27f2f639573af13479cc0f070dc9d153, type: 3}
+    audioProfile: {fileID: 0}
+    hasDetachableMagazine: 1
+    spawnPosition: {x: 0, y: 1.16, z: 0.8}
+    spawnEulerAngles: {x: 0, y: 90, z: 0}

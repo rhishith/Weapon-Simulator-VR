@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 21382d21535184c4ebfc9828f4896998, type: 3}
   m_Name: ShotGun_C_Stock
   m_EditorClassIdentifier: Assembly-CSharp::VRWeaponSimulator.PartData
-  partName: ShotGun_C_Stock
+  partName: ShotGun C Stock
   type: 3
-  description: 
-  weight: 1
+  description: Ergonomic buttstock transferring recoil straight into the shooter's shoulder pocket.
+  weight: 0.48

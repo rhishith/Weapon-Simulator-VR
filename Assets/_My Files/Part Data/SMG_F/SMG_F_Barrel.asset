@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 21382d21535184c4ebfc9828f4896998, type: 3}
   m_Name: SMG_F_Barrel
   m_EditorClassIdentifier: Assembly-CSharp::VRWeaponSimulator.PartData
-  partName: SMG_F_Barrel
+  partName: SMG F Barrel
   type: 1
-  description: 
-  weight: 1
+  description: Cold hammer-forged rifled barrel engineered for thermal stability and accuracy.
+  weight: 0.42

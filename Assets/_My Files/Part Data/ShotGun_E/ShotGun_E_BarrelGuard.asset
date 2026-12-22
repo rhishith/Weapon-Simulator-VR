@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 21382d21535184c4ebfc9828f4896998, type: 3}
   m_Name: ShotGun_E_BarrelGuard
   m_EditorClassIdentifier: Assembly-CSharp::VRWeaponSimulator.PartData
-  partName: ShotGun_E_BarrelGuard
+  partName: ShotGun E BarrelGuard
   type: 1
-  description: 
-  weight: 1
+  description: Ribbed pump-action forend allowing positive cycle traction during wet or gloved handling.
+  weight: 0.34

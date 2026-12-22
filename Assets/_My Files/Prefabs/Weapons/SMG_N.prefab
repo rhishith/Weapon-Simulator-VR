@@ -311,7 +311,7 @@ Rigidbody:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1063083203923775122}
   serializedVersion: 5
-  m_Mass: 1
+  m_Mass: 0.29
   m_LinearDamping: 0
   m_AngularDamping: 0.05
   m_CenterOfMass: {x: 0, y: 0, z: 0}
@@ -450,6 +450,7 @@ MonoBehaviour:
   m_ThrowVelocityScale: 1.5
   m_ThrowAngularVelocityScale: 1
   m_ForceGravityOnDetach: 0
+  m_UnparentTransformOnGrab: 1
   m_RetainTransformParent: 1
   m_StartingSingleGrabTransformers: []
   m_StartingMultipleGrabTransformers: []
@@ -477,6 +478,10 @@ MonoBehaviour:
   grabHapticDuration: 0.06
   grabSound: {fileID: 0}
   dropSound: {fileID: 0}
+  minDropSoundSpeed: 0.45
+  hasTraySlot: 0
+  traySlotPosition: {x: 0, y: 0, z: 0}
+  traySlotRotation: {x: 0, y: 0, z: 0, w: 1}
 --- !u!65 &108813048021243684
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -645,6 +650,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::VRWeaponSimulator.WeaponGhostVisualController
   weaponBase: {fileID: 3595415539513982156}
   ghostRoot: {fileID: 1194870057602253310}
+  ghostsEnabled: 1
   useProximityFading: 1
   proximityDistance: 0.5
   showAllGhostsWhenIncomplete: 0
@@ -840,7 +846,7 @@ Rigidbody:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 2063092365775866029}
   serializedVersion: 5
-  m_Mass: 1
+  m_Mass: 0.38
   m_LinearDamping: 0
   m_AngularDamping: 0.05
   m_CenterOfMass: {x: 0, y: 0, z: 0}
@@ -979,6 +985,7 @@ MonoBehaviour:
   m_ThrowVelocityScale: 1.5
   m_ThrowAngularVelocityScale: 1
   m_ForceGravityOnDetach: 0
+  m_UnparentTransformOnGrab: 1
   m_RetainTransformParent: 1
   m_StartingSingleGrabTransformers: []
   m_StartingMultipleGrabTransformers: []
@@ -1006,6 +1013,10 @@ MonoBehaviour:
   grabHapticDuration: 0.06
   grabSound: {fileID: 0}
   dropSound: {fileID: 0}
+  minDropSoundSpeed: 0.45
+  hasTraySlot: 0
+  traySlotPosition: {x: 0, y: 0, z: 0}
+  traySlotRotation: {x: 0, y: 0, z: 0, w: 1}
 --- !u!65 &6368181327977866359
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -1545,7 +1556,7 @@ Rigidbody:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 2963502098025923654}
   serializedVersion: 5
-  m_Mass: 1
+  m_Mass: 0.14
   m_LinearDamping: 0
   m_AngularDamping: 0.05
   m_CenterOfMass: {x: 0, y: 0, z: 0}
@@ -1684,6 +1695,7 @@ MonoBehaviour:
   m_ThrowVelocityScale: 1.5
   m_ThrowAngularVelocityScale: 1
   m_ForceGravityOnDetach: 0
+  m_UnparentTransformOnGrab: 1
   m_RetainTransformParent: 1
   m_StartingSingleGrabTransformers: []
   m_StartingMultipleGrabTransformers: []
@@ -1711,6 +1723,10 @@ MonoBehaviour:
   grabHapticDuration: 0.06
   grabSound: {fileID: 0}
   dropSound: {fileID: 0}
+  minDropSoundSpeed: 0.45
+  hasTraySlot: 0
+  traySlotPosition: {x: 0, y: 0, z: 0}
+  traySlotRotation: {x: 0, y: 0, z: 0, w: 1}
 --- !u!65 &7986859437912020571
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -1984,7 +2000,7 @@ Rigidbody:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 3432224375649268197}
   serializedVersion: 5
-  m_Mass: 1
+  m_Mass: 0.42
   m_LinearDamping: 0
   m_AngularDamping: 0.05
   m_CenterOfMass: {x: 0, y: 0, z: 0}
@@ -2123,6 +2139,7 @@ MonoBehaviour:
   m_ThrowVelocityScale: 1.5
   m_ThrowAngularVelocityScale: 1
   m_ForceGravityOnDetach: 0
+  m_UnparentTransformOnGrab: 1
   m_RetainTransformParent: 1
   m_StartingSingleGrabTransformers: []
   m_StartingMultipleGrabTransformers: []
@@ -2150,6 +2167,10 @@ MonoBehaviour:
   grabHapticDuration: 0.06
   grabSound: {fileID: 0}
   dropSound: {fileID: 0}
+  minDropSoundSpeed: 0.45
+  hasTraySlot: 0
+  traySlotPosition: {x: 0, y: 0, z: 0}
+  traySlotRotation: {x: 0, y: 0, z: 0, w: 1}
 --- !u!65 &2066446436805783309
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -2273,7 +2294,7 @@ Rigidbody:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 3506469224813885126}
   serializedVersion: 5
-  m_Mass: 1
+  m_Mass: 0.42
   m_LinearDamping: 0
   m_AngularDamping: 0.05
   m_CenterOfMass: {x: 0, y: 0, z: 0}
@@ -2412,6 +2433,7 @@ MonoBehaviour:
   m_ThrowVelocityScale: 1.5
   m_ThrowAngularVelocityScale: 1
   m_ForceGravityOnDetach: 0
+  m_UnparentTransformOnGrab: 1
   m_RetainTransformParent: 1
   m_StartingSingleGrabTransformers: []
   m_StartingMultipleGrabTransformers: []
@@ -2439,6 +2461,10 @@ MonoBehaviour:
   grabHapticDuration: 0.06
   grabSound: {fileID: 0}
   dropSound: {fileID: 0}
+  minDropSoundSpeed: 0.45
+  hasTraySlot: 0
+  traySlotPosition: {x: 0, y: 0, z: 0}
+  traySlotRotation: {x: 0, y: 0, z: 0, w: 1}
 --- !u!65 &8209545866562669895
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -2563,7 +2589,7 @@ Rigidbody:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 4311867983968421343}
   serializedVersion: 5
-  m_Mass: 1
+  m_Mass: 0.34
   m_LinearDamping: 0
   m_AngularDamping: 0.05
   m_CenterOfMass: {x: 0, y: 0, z: 0}
@@ -2702,6 +2728,7 @@ MonoBehaviour:
   m_ThrowVelocityScale: 1.5
   m_ThrowAngularVelocityScale: 1
   m_ForceGravityOnDetach: 0
+  m_UnparentTransformOnGrab: 1
   m_RetainTransformParent: 1
   m_StartingSingleGrabTransformers: []
   m_StartingMultipleGrabTransformers: []
@@ -2729,6 +2756,10 @@ MonoBehaviour:
   grabHapticDuration: 0.06
   grabSound: {fileID: 0}
   dropSound: {fileID: 0}
+  minDropSoundSpeed: 0.45
+  hasTraySlot: 0
+  traySlotPosition: {x: 0, y: 0, z: 0}
+  traySlotRotation: {x: 0, y: 0, z: 0, w: 1}
 --- !u!65 &8350890959439049355
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -3278,7 +3309,7 @@ Rigidbody:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 5868845227695603188}
   serializedVersion: 5
-  m_Mass: 1
+  m_Mass: 0.32
   m_LinearDamping: 0
   m_AngularDamping: 0.05
   m_CenterOfMass: {x: 0, y: 0, z: 0}
@@ -3417,6 +3448,7 @@ MonoBehaviour:
   m_ThrowVelocityScale: 1.5
   m_ThrowAngularVelocityScale: 1
   m_ForceGravityOnDetach: 0
+  m_UnparentTransformOnGrab: 1
   m_RetainTransformParent: 1
   m_StartingSingleGrabTransformers: []
   m_StartingMultipleGrabTransformers: []
@@ -3444,6 +3476,10 @@ MonoBehaviour:
   grabHapticDuration: 0.06
   grabSound: {fileID: 0}
   dropSound: {fileID: 0}
+  minDropSoundSpeed: 0.45
+  hasTraySlot: 0
+  traySlotPosition: {x: 0, y: 0, z: 0}
+  traySlotRotation: {x: 0, y: 0, z: 0, w: 1}
 --- !u!65 &6532995815781048342
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -3819,7 +3855,7 @@ Rigidbody:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 6320958856330332909}
   serializedVersion: 5
-  m_Mass: 1
+  m_Mass: 0.18
   m_LinearDamping: 0
   m_AngularDamping: 0.05
   m_CenterOfMass: {x: 0, y: 0, z: 0}
@@ -3958,6 +3994,7 @@ MonoBehaviour:
   m_ThrowVelocityScale: 1.5
   m_ThrowAngularVelocityScale: 1
   m_ForceGravityOnDetach: 0
+  m_UnparentTransformOnGrab: 1
   m_RetainTransformParent: 1
   m_StartingSingleGrabTransformers: []
   m_StartingMultipleGrabTransformers: []
@@ -3985,6 +4022,10 @@ MonoBehaviour:
   grabHapticDuration: 0.06
   grabSound: {fileID: 0}
   dropSound: {fileID: 0}
+  minDropSoundSpeed: 0.45
+  hasTraySlot: 0
+  traySlotPosition: {x: 0, y: 0, z: 0}
+  traySlotRotation: {x: 0, y: 0, z: 0, w: 1}
 --- !u!65 &6250692096892973076
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -4216,7 +4257,7 @@ Rigidbody:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 6419096157962048008}
   serializedVersion: 5
-  m_Mass: 1
+  m_Mass: 0.15
   m_LinearDamping: 0
   m_AngularDamping: 0.05
   m_CenterOfMass: {x: 0, y: 0, z: 0}
@@ -4355,6 +4396,7 @@ MonoBehaviour:
   m_ThrowVelocityScale: 1.5
   m_ThrowAngularVelocityScale: 1
   m_ForceGravityOnDetach: 0
+  m_UnparentTransformOnGrab: 1
   m_RetainTransformParent: 1
   m_StartingSingleGrabTransformers: []
   m_StartingMultipleGrabTransformers: []
@@ -4382,6 +4424,10 @@ MonoBehaviour:
   grabHapticDuration: 0.06
   grabSound: {fileID: 0}
   dropSound: {fileID: 0}
+  minDropSoundSpeed: 0.45
+  hasTraySlot: 0
+  traySlotPosition: {x: 0, y: 0, z: 0}
+  traySlotRotation: {x: 0, y: 0, z: 0, w: 1}
 --- !u!65 &7838991900199670197
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -4875,6 +4921,8 @@ GameObject:
   - component: {fileID: 5051594789851090774}
   - component: {fileID: 7114203003851261533}
   - component: {fileID: 7560955208159115655}
+  - component: {fileID: 5336060987959359466}
+  - component: {fileID: 6656682456928524488}
   m_Layer: 0
   m_Name: SMG_N
   m_TagString: Untagged
@@ -4914,6 +4962,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::VRWeaponSimulator.WeaponBase
   weaponName: SMG_N
+  audioProfile: {fileID: 0}
   assemblyMode: 0
   attachedParts: []
   allParts:
@@ -4941,6 +4990,7 @@ MonoBehaviour:
       m_Interactions: 
       m_SingletonActionBindings: []
       m_Flags: 0
+      m_Priority: 0
     m_Reference: {fileID: 0}
   magazineSocket: {fileID: 7976149920804186076}
   weaponSlide: {fileID: 493062511194472332}
@@ -4954,6 +5004,15 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls: []
   onMagazineEjected:
+    m_PersistentCalls:
+      m_Calls: []
+  onPartAttached:
+    m_PersistentCalls:
+      m_Calls: []
+  onPartDetached:
+    m_PersistentCalls:
+      m_Calls: []
+  onBlockedAttempt:
     m_PersistentCalls:
       m_Calls: []
 --- !u!54 &5051594789851090774
@@ -5125,6 +5184,7 @@ MonoBehaviour:
   m_ThrowVelocityScale: 1.5
   m_ThrowAngularVelocityScale: 1
   m_ForceGravityOnDetach: 0
+  m_UnparentTransformOnGrab: 1
   m_RetainTransformParent: 1
   m_StartingSingleGrabTransformers: []
   m_StartingMultipleGrabTransformers: []
@@ -5134,6 +5194,36 @@ MonoBehaviour:
   m_LimitAngularVelocity: 0
   m_MaxLinearVelocityDelta: 10
   m_MaxAngularVelocityDelta: 20
+--- !u!114 &5336060987959359466
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7911580296712933810}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f6f4497dc76a717488d668d2d0aeb04a, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::VRWeaponSimulator.WeaponInputBridge
+  primaryButtonEjectsMag: 1
+  secondaryButtonReleasesBolt: 1
+--- !u!114 &6656682456928524488
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7911580296712933810}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c451816f9ac54804a80a4f7796a61648, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::VRWeaponSimulator.WeaponExplodedView
+  explosionScale: 0.24
+  transitionSpeed: 7
+  showGuideLines: 1
+  guideLineColor: {r: 0, g: 0.9, b: 1, a: 0.55}
 --- !u!1 &7929766986873737453
 GameObject:
   m_ObjectHideFlags: 0
@@ -5326,7 +5416,7 @@ Rigidbody:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 8102694021336298638}
   serializedVersion: 5
-  m_Mass: 1
+  m_Mass: 0.11
   m_LinearDamping: 0
   m_AngularDamping: 0.05
   m_CenterOfMass: {x: 0, y: 0, z: 0}
@@ -5465,6 +5555,7 @@ MonoBehaviour:
   m_ThrowVelocityScale: 1.5
   m_ThrowAngularVelocityScale: 1
   m_ForceGravityOnDetach: 0
+  m_UnparentTransformOnGrab: 1
   m_RetainTransformParent: 1
   m_StartingSingleGrabTransformers: []
   m_StartingMultipleGrabTransformers: []
@@ -5492,6 +5583,10 @@ MonoBehaviour:
   grabHapticDuration: 0.06
   grabSound: {fileID: 0}
   dropSound: {fileID: 0}
+  minDropSoundSpeed: 0.45
+  hasTraySlot: 0
+  traySlotPosition: {x: 0, y: 0, z: 0}
+  traySlotRotation: {x: 0, y: 0, z: 0, w: 1}
 --- !u!65 &8441750925013848585
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -5734,7 +5829,7 @@ Rigidbody:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 9023662087262688089}
   serializedVersion: 5
-  m_Mass: 1
+  m_Mass: 0.11
   m_LinearDamping: 0
   m_AngularDamping: 0.05
   m_CenterOfMass: {x: 0, y: 0, z: 0}
@@ -5873,6 +5968,7 @@ MonoBehaviour:
   m_ThrowVelocityScale: 1.5
   m_ThrowAngularVelocityScale: 1
   m_ForceGravityOnDetach: 0
+  m_UnparentTransformOnGrab: 1
   m_RetainTransformParent: 1
   m_StartingSingleGrabTransformers: []
   m_StartingMultipleGrabTransformers: []
@@ -5900,6 +5996,10 @@ MonoBehaviour:
   grabHapticDuration: 0.06
   grabSound: {fileID: 0}
   dropSound: {fileID: 0}
+  minDropSoundSpeed: 0.45
+  hasTraySlot: 0
+  traySlotPosition: {x: 0, y: 0, z: 0}
+  traySlotRotation: {x: 0, y: 0, z: 0, w: 1}
 --- !u!65 &1567881245410199765
 BoxCollider:
   m_ObjectHideFlags: 0

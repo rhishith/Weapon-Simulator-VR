@@ -36,9 +36,22 @@ namespace VRWeaponSimulator
 
         private InteractionLayerMask _savedMagLayers = ~0;
         private bool _hasInitialized = false;
+        private bool _interactionSuspended = false;
+        private MaterialPropertyBlock _ghostMpb;
+        private Renderer[] _ghostRenderers;
+        private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
+        private static readonly int ColorId = Shader.PropertyToID("_Color");
 
         private const string PartsRootName = "Parts";
         private const string GhostRootName = "Ghost Visuals";
+
+        public bool IsInteractionSuspended => _interactionSuspended;
+
+        public void SetInteractionSuspended(bool suspended)
+        {
+            _interactionSuspended = suspended;
+            socketActive = !suspended;
+        }
 
         protected override void Awake()
         {
@@ -119,6 +132,7 @@ namespace VRWeaponSimulator
             selectEntered.AddListener(OnPartAttached);
             selectExited.AddListener(OnPartDetached);
             hoverEntered.AddListener(OnHoverEnterHaptics);
+            hoverExited.AddListener(OnHoverExitClearTint);
         }
 
         protected override void OnDisable()
@@ -127,10 +141,17 @@ namespace VRWeaponSimulator
             selectEntered.RemoveListener(OnPartAttached);
             selectExited.RemoveListener(OnPartDetached);
             hoverEntered.RemoveListener(OnHoverEnterHaptics);
+            hoverExited.RemoveListener(OnHoverExitClearTint);
+        }
+
+        private void OnHoverExitClearTint(HoverExitEventArgs args)
+        {
+            ClearGhostTint();
         }
 
         public override bool CanSelect(IXRSelectInteractable interactable)
         {
+            if (_interactionSuspended) return false;
             if (!base.CanSelect(interactable)) return false;
             if (expectedPart == null) return false;
 
@@ -161,23 +182,61 @@ namespace VRWeaponSimulator
             return true;
         }
 
+        private void ApplyGhostTint(Color tint)
+        {
+            if (ghostMesh == null) return;
+            _ghostMpb ??= new MaterialPropertyBlock();
+            _ghostRenderers ??= ghostMesh.GetComponentsInChildren<Renderer>(true);
+
+            for (int i = 0; i < _ghostRenderers.Length; i++)
+            {
+                var r = _ghostRenderers[i];
+                if (r == null) continue;
+                r.GetPropertyBlock(_ghostMpb);
+                _ghostMpb.SetColor(BaseColorId, tint);
+                _ghostMpb.SetColor(ColorId, tint);
+                r.SetPropertyBlock(_ghostMpb);
+            }
+        }
+
+        private void ClearGhostTint()
+        {
+            if (_ghostRenderers == null) return;
+            for (int i = 0; i < _ghostRenderers.Length; i++)
+            {
+                if (_ghostRenderers[i] != null)
+                    _ghostRenderers[i].SetPropertyBlock(null);
+            }
+        }
+
         private void OnHoverEnterHaptics(HoverEnterEventArgs args)
         {
+            if (_interactionSuspended) return;
             if (args.interactableObject is not XRGrabInteractable grab) return;
 
             var part = grab.GetComponent<WeaponPart>();
+            bool isExpected = expectedPart != null && part == expectedPart;
             bool isBlockedPrerequisite = weaponBase != null
                 && weaponBase.assemblyMode == AssemblyMode.RealisticArmorer
-                && expectedPart != null
-                && part == expectedPart
+                && isExpected
                 && !AreRequiredSocketsSatisfied();
 
             if (isBlockedPrerequisite)
             {
-                WeaponSoundManager.PlayAtPoint(WeaponSoundManager.BlockedClip, transform.position, 0.55f);
+                ApplyGhostTint(new Color(1f, 0.25f, 0.2f, 0.65f));
+                WeaponSoundManager.PlayFromProfile(weaponBase.audioProfile, WeaponSoundType.Blocked, transform.position, 0.6f);
+
+                string missing = weaponBase.GetMissingPrerequisiteNames(this);
+                weaponBase.onBlockedAttempt?.Invoke(this, missing);
+
                 if (enableHaptics)
                     WeaponHaptics.SendImpulseToHolders(grab, Mathf.Clamp01(detachHapticAmplitude * 1.1f), 0.10f);
                 return;
+            }
+
+            if (isExpected)
+            {
+                ApplyGhostTint(new Color(0.15f, 0.95f, 0.55f, 0.65f));
             }
 
             if (!enableHaptics) return;
@@ -221,13 +280,16 @@ namespace VRWeaponSimulator
             }
 
             if (ghostMesh != null)
+            {
+                ClearGhostTint();
                 ghostMesh.SetActive(false);
+            }
 
             // Audio & Haptics
             if (snapSound != null)
-                AudioSource.PlayClipAtPoint(snapSound, transform.position);
+                WeaponSoundManager.PlayAtPoint(snapSound, transform.position, 0.75f);
             else
-                WeaponSoundManager.PlayAtPoint(WeaponSoundManager.SnapClip, transform.position, 0.7f);
+                WeaponSoundManager.PlayFromProfile(weaponBase != null ? weaponBase.audioProfile : null, isMagazineSocket ? WeaponSoundType.MagInsert : WeaponSoundType.Snap, transform.position, 0.7f);
 
             if (enableHaptics && args.interactableObject is XRGrabInteractable grab)
             {
@@ -304,9 +366,9 @@ namespace VRWeaponSimulator
 
             // Audio & Haptics
             if (ejectSound != null)
-                AudioSource.PlayClipAtPoint(ejectSound, transform.position);
+                WeaponSoundManager.PlayAtPoint(ejectSound, transform.position, 0.8f);
             else
-                WeaponSoundManager.PlayAtPoint(WeaponSoundManager.MagEjectClip, transform.position, 0.8f);
+                WeaponSoundManager.PlayFromProfile(weaponBase != null ? weaponBase.audioProfile : null, WeaponSoundType.MagEject, transform.position, 0.8f);
 
             if (enableHaptics && weaponBase != null)
             {

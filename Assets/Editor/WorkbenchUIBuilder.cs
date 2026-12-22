@@ -79,6 +79,9 @@ namespace VRWeaponSimulator.Editor
             hudGo.AddComponent<GraphicRaycaster>();
 
             var hudComp = hudGo.AddComponent<WorkbenchHUD>();
+            hudComp.weaponCatalog = AssetDatabase.LoadAssetAtPath<WeaponCatalog>("Assets/_My Files/Scriptable Objects/WeaponCatalog.asset");
+            hudComp.partsTray = Object.FindAnyObjectByType<WeaponPartsTray>();
+            hudComp.tutorialController = hudGo.AddComponent<WeaponTutorialController>();
             hudComp.availableWeaponPrefabs = weaponPrefabs;
             hudComp.weaponSpawnPosition = new Vector3(0.0f, 1.16f, 0.80f);
             hudComp.weaponSpawnEulerAngles = new Vector3(0f, 90f, 0f);
@@ -86,6 +89,7 @@ namespace VRWeaponSimulator.Editor
             // Set current weapon from scene if exists
             var currentWeapon = Object.FindAnyObjectByType<WeaponBase>();
             hudComp.targetWeapon = currentWeapon;
+            hudComp.tutorialController.weaponBase = currentWeapon;
 
             // 4. Background Glass Panel
             GameObject mainBg = CreatePanel(hudGo.transform, "MainBackground", roundSprite, new Color(0.05f, 0.07f, 0.11f, 0.95f));
@@ -202,8 +206,8 @@ namespace VRWeaponSimulator.Editor
             SetAnchors(gridRect, 0f, 0f, 1f, 0.88f, Vector2.zero, Vector2.zero);
 
             var gl = grid.AddComponent<GridLayoutGroup>();
-            gl.cellSize = new Vector2(235, 62);
-            gl.spacing = new Vector2(10, 10);
+            gl.cellSize = new Vector2(232, 58);
+            gl.spacing = new Vector2(8, 8);
             gl.constraint = GridLayoutGroup.Constraint.FixedColumnCount;
             gl.constraintCount = 2;
 
@@ -232,6 +236,16 @@ namespace VRWeaponSimulator.Editor
             var btnGhost = CreateButton(grid.transform, "Btn_ToggleGhosts", "GHOSTS: PROXIMITY", roundSprite, font, 13, new Color(0.20f, 0.28f, 0.38f, 0.85f), Color.white);
             UnityEventTools.AddPersistentListener(btnGhost.onClick, hudComp.CycleGhostMode);
             hudComp.ghostButtonText = btnGhost.GetComponentInChildren<TMP_Text>();
+
+            // 7. Exploded Blueprint View Toggle
+            var btnExploded = CreateButton(grid.transform, "Btn_ExplodedView", "EXPLODED VIEW", roundSprite, font, 13, new Color(0.06f, 0.52f, 0.65f, 0.85f), Color.white);
+            UnityEventTools.AddPersistentListener(btnExploded.onClick, hudComp.ToggleExplodedView);
+            hudComp.explodedButtonText = btnExploded.GetComponentInChildren<TMP_Text>();
+
+            // 8. Guided Tutorial Toggle
+            var btnTutorial = CreateButton(grid.transform, "Btn_Tutorial", "GUIDED TUTORIAL", roundSprite, font, 13, new Color(0.72f, 0.50f, 0.08f, 0.85f), Color.white);
+            UnityEventTools.AddPersistentListener(btnTutorial.onClick, hudComp.ToggleTutorial);
+            hudComp.tutorialButtonText = btnTutorial.GetComponentInChildren<TMP_Text>();
 
             // ==============================================================
             // Right Column: Live Component Telemetry Card

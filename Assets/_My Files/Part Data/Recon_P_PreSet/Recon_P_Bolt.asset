@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 21382d21535184c4ebfc9828f4896998, type: 3}
   m_Name: Recon_P_Bolt
   m_EditorClassIdentifier: Assembly-CSharp::VRWeaponSimulator.PartData
-  partName: Recon_P_Bolt
+  partName: Recon P Bolt
   type: 2
-  description: 
-  weight: 1
+  description: Precision locking bolt assembly with oversized handle for gloved rapid cycling.
+  weight: 0.38

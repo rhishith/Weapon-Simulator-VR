@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 21382d21535184c4ebfc9828f4896998, type: 3}
   m_Name: AR_B_Mag
   m_EditorClassIdentifier: Assembly-CSharp::VRWeaponSimulator.PartData
-  partName: AR_B_Mag
+  partName: AR B Mag
   type: 0
-  description: 
-  weight: 1
+  description: Detachable box magazine featuring a heat-treated follower and high-tension spring.
+  weight: 0.32

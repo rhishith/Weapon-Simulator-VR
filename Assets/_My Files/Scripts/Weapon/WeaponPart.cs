@@ -1,6 +1,7 @@
 using UnityEngine;
 using UnityEngine.XR.Interaction.Toolkit;
 using UnityEngine.XR.Interaction.Toolkit.Interactables;
+using UnityEngine.XR.Interaction.Toolkit.Interactors;
 
 namespace VRWeaponSimulator
 {
@@ -18,13 +19,24 @@ namespace VRWeaponSimulator
         [Header("Audio (Optional)")]
         public AudioClip grabSound;
         public AudioClip dropSound;
+        [Tooltip("Minimum collision speed (m/s) required to trigger drop foley.")]
+        public float minDropSoundSpeed = 0.45f;
 
         private XRGrabInteractable _grab;
+        private WeaponBase _weaponBase;
+        private float _lastDropSoundTime;
+        private const float DropSoundCooldown = 0.14f;
+
         public XRGrabInteractable GrabInteractable => _grab;
+
+        [HideInInspector] public bool hasTraySlot;
+        [HideInInspector] public Vector3 traySlotPosition;
+        [HideInInspector] public Quaternion traySlotRotation = Quaternion.identity;
 
         private void Awake()
         {
             _grab = GetComponent<XRGrabInteractable>();
+            _weaponBase = GetComponentInParent<WeaponBase>();
 
             if (data == null)
             {
@@ -50,8 +62,8 @@ namespace VRWeaponSimulator
 
         private void OnSelectEntered(SelectEnterEventArgs args)
         {
-            // Only trigger grab haptic if grabbed by a hand/controller (not a socket)
-            if (args.interactorObject is not UnityEngine.XR.Interaction.Toolkit.Interactors.XRSocketInteractor)
+            // Only trigger grab haptic/audio if grabbed by a hand/controller (not a socket)
+            if (args.interactorObject is not XRSocketInteractor)
             {
                 if (enableGrabHaptics)
                 {
@@ -60,12 +72,31 @@ namespace VRWeaponSimulator
 
                 if (grabSound != null)
                 {
-                    AudioSource.PlayClipAtPoint(grabSound, transform.position);
+                    WeaponSoundManager.PlayAtPoint(grabSound, transform.position, 0.45f);
                 }
                 else
                 {
-                    WeaponSoundManager.PlayAtPoint(WeaponSoundManager.GrabClip, transform.position, 0.4f);
+                    WeaponSoundManager.PlayFromProfile(_weaponBase != null ? _weaponBase.audioProfile : null, WeaponSoundType.Grab, transform.position, 0.4f);
                 }
+            }
+        }
+
+        private void OnCollisionEnter(Collision collision)
+        {
+            if (Time.time - _lastDropSoundTime < DropSoundCooldown) return;
+            float speed = collision.relativeVelocity.magnitude;
+            if (speed < minDropSoundSpeed) return;
+
+            _lastDropSoundTime = Time.time;
+            float vol = Mathf.Clamp(speed * 0.22f, 0.15f, 0.85f);
+
+            if (dropSound != null)
+            {
+                WeaponSoundManager.PlayAtPoint(dropSound, transform.position, vol, 1f + Random.Range(-0.08f, 0.08f));
+            }
+            else
+            {
+                WeaponSoundManager.PlayFromProfile(_weaponBase != null ? _weaponBase.audioProfile : null, WeaponSoundType.Drop, transform.position, vol);
             }
         }
     }

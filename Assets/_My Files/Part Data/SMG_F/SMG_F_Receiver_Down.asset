@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 21382d21535184c4ebfc9828f4896998, type: 3}
   m_Name: SMG_F_Receiver_Down
   m_EditorClassIdentifier: Assembly-CSharp::VRWeaponSimulator.PartData
-  partName: SMG_F_Receiver_Down
+  partName: SMG F Receiver Down
   type: 7
-  description: 
-  weight: 1
+  description: Machined lower receiver chassis housing the fire control group, trigger pin bores, and magazine well.
+  weight: 0.42
