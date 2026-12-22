@@ -18,9 +18,16 @@ namespace VRWeaponSimulator.Editor
         private const string FontPath = "Assets/VRTemplateAssets/Fonts/Inter/Inter-Regular SDF.asset";
         private const string WeaponsFolder = "Assets/_My Files/Prefabs/Weapons";
 
-        [MenuItem("Weapon Simulator/Rebuild Armorer Terminal UI")]
+        [MenuItem("Tools/Weapon Simulator/Rebuild Armorer Terminal UI")]
         public static void BuildTerminalUI()
         {
+            // Ensure Main.unity is open (important for batchmode / CLI execution)
+            const string mainScenePath = "Assets/_My Files/Scenes/Main.unity";
+            if (EditorSceneManager.GetActiveScene().path != mainScenePath)
+            {
+                EditorSceneManager.OpenScene(mainScenePath, OpenSceneMode.Single);
+            }
+
             // 1. Ensure EventSystem with XRUIInputModule
             EnsureEventSystem();
 
@@ -42,18 +49,22 @@ namespace VRWeaponSimulator.Editor
                 if (prefab != null) weaponPrefabs.Add(prefab);
             }
 
-            // 3. Find or create WorkbenchHUD root
+            // 3. Find or create WorkbenchHUD root (preserving existing pose if present)
+            Vector3 hudPos = new Vector3(0.00f, 1.48f, 1.22f);
+            Quaternion hudRot = Quaternion.Euler(12f, 180f, 0f);
             GameObject existingHud = GameObject.Find("WorkbenchHUD");
             if (existingHud != null)
             {
+                hudPos = existingHud.transform.position;
+                hudRot = existingHud.transform.rotation;
                 Undo.DestroyObjectImmediate(existingHud);
             }
 
             GameObject hudGo = new GameObject("WorkbenchHUD");
             Undo.RegisterCreatedObjectUndo(hudGo, "Create Terminal UI");
 
-            hudGo.transform.position = new Vector3(0.00f, 1.48f, 1.22f);
-            hudGo.transform.rotation = Quaternion.Euler(12f, 180f, 0f);
+            hudGo.transform.position = hudPos;
+            hudGo.transform.rotation = hudRot;
 
             var canvas = hudGo.AddComponent<Canvas>();
             canvas.renderMode = RenderMode.WorldSpace;
@@ -73,7 +84,7 @@ namespace VRWeaponSimulator.Editor
             hudComp.weaponSpawnEulerAngles = new Vector3(0f, 90f, 0f);
 
             // Set current weapon from scene if exists
-            var currentWeapon = Object.FindFirstObjectByType<WeaponBase>();
+            var currentWeapon = Object.FindAnyObjectByType<WeaponBase>();
             hudComp.targetWeapon = currentWeapon;
 
             // 4. Background Glass Panel
@@ -272,7 +283,7 @@ namespace VRWeaponSimulator.Editor
 
         private static void EnsureEventSystem()
         {
-            var es = Object.FindFirstObjectByType<UnityEngine.EventSystems.EventSystem>();
+            var es = Object.FindAnyObjectByType<UnityEngine.EventSystems.EventSystem>();
             if (es == null)
             {
                 var esGo = new GameObject("EventSystem");

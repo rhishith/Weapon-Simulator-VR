@@ -78,11 +78,13 @@ namespace VRWeaponSimulator
 
         private void Update()
         {
-            // Fallback input check for VR controllers or keyboard testing (E or Gamepad East/South)
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            // Fallback keyboard testing shortcut (E)
             if (Keyboard.current != null && Keyboard.current.eKey.wasPressedThisFrame)
             {
                 EjectMagazine();
             }
+#endif
         }
 
         private void OnEjectActionPerformed(InputAction.CallbackContext context)

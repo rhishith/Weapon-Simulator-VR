@@ -58,12 +58,14 @@ namespace VRWeaponSimulator.UI
         public Color inactiveTabColor = new Color(0.18f, 0.22f, 0.28f);
 
         private WeaponPart _currentlyInspectedPart;
+        private bool _currentlyInspectedIsHeld;
+        private Button _ejectMagButton;
         private GhostDisplayMode _currentGhostMode = GhostDisplayMode.Proximity;
 
         private void Start()
         {
             if (targetWeapon == null)
-                targetWeapon = FindFirstObjectByType<WeaponBase>();
+                targetWeapon = FindAnyObjectByType<WeaponBase>();
 
             SyncCurrentWeaponIndex();
             EnsureButtonBindings();
@@ -112,13 +114,13 @@ namespace VRWeaponSimulator.UI
 
             BindActionButtonByName("Btn_FieldStrip", FieldStripWeapon);
             BindActionButtonByName("Btn_AssembleAll", AssembleAllParts);
-            BindActionButtonByName("Btn_EjectMag", EjectMagazine);
+            _ejectMagButton = BindActionButtonByName("Btn_EjectMag", EjectMagazine);
             BindActionButtonByName("Btn_CycleBolt", CycleBoltAction);
             BindActionButtonByName("Btn_ToggleMode", ToggleAssemblyMode);
             BindActionButtonByName("Btn_ToggleGhosts", CycleGhostMode);
         }
 
-        private void BindActionButtonByName(string objectName, UnityEngine.Events.UnityAction action)
+        private Button BindActionButtonByName(string objectName, UnityEngine.Events.UnityAction action)
         {
             foreach (var btn in GetComponentsInChildren<Button>(true))
             {
@@ -129,9 +131,10 @@ namespace VRWeaponSimulator.UI
                         btn.onClick.RemoveAllListeners();
                         btn.onClick.AddListener(action);
                     }
-                    return;
+                    return btn;
                 }
             }
+            return null;
         }
 
         private void OnEnable()
@@ -179,31 +182,45 @@ namespace VRWeaponSimulator.UI
             if (targetWeapon == null) return;
 
             WeaponPart heldPart = null;
+            WeaponPart hoveredPart = null;
+
             foreach (var part in targetWeapon.allParts)
             {
-                if (part != null && part.GrabInteractable != null)
-                {
-                    bool isHeldByHand = false;
-                    foreach (var interactor in part.GrabInteractable.interactorsSelecting)
-                    {
-                        if (interactor is not UnityEngine.XR.Interaction.Toolkit.Interactors.XRSocketInteractor)
-                        {
-                            isHeldByHand = true;
-                            break;
-                        }
-                    }
+                if (part == null || part.GrabInteractable == null) continue;
 
-                    if (isHeldByHand)
+                var grab = part.GrabInteractable;
+                for (int i = 0; i < grab.interactorsSelecting.Count; i++)
+                {
+                    if (grab.interactorsSelecting[i] is not UnityEngine.XR.Interaction.Toolkit.Interactors.XRSocketInteractor)
                     {
                         heldPart = part;
                         break;
                     }
                 }
+
+                if (heldPart != null)
+                    break;
+
+                if (hoveredPart == null && grab.isHovered)
+                {
+                    for (int i = 0; i < grab.interactorsHovering.Count; i++)
+                    {
+                        if (grab.interactorsHovering[i] is not UnityEngine.XR.Interaction.Toolkit.Interactors.XRSocketInteractor)
+                        {
+                            hoveredPart = part;
+                            break;
+                        }
+                    }
+                }
             }
 
-            if (heldPart != _currentlyInspectedPart)
+            WeaponPart targetPart = heldPart != null ? heldPart : hoveredPart;
+            bool isHeld = heldPart != null;
+
+            if (targetPart != _currentlyInspectedPart || isHeld != _currentlyInspectedIsHeld)
             {
-                _currentlyInspectedPart = heldPart;
+                _currentlyInspectedPart = targetPart;
+                _currentlyInspectedIsHeld = isHeld;
                 UpdateTelemetryDisplay();
             }
         }
@@ -281,6 +298,24 @@ namespace VRWeaponSimulator.UI
                         break;
                 }
             }
+
+            if (_ejectMagButton != null)
+            {
+                _ejectMagButton.interactable = targetWeapon.magazineSocket != null;
+            }
+        }
+
+        private float GetAttachedWeaponMass()
+        {
+            if (targetWeapon == null) return 0f;
+            float totalMass = 0f;
+            for (int i = 0; i < targetWeapon.attachedParts.Count; i++)
+            {
+                var part = targetWeapon.attachedParts[i];
+                if (part == null) continue;
+                totalMass += (part.data != null) ? part.data.weight : 1f;
+            }
+            return totalMass;
         }
 
         private void UpdateTelemetryDisplay()
@@ -291,7 +326,8 @@ namespace VRWeaponSimulator.UI
             {
                 telemetryTitleText.text = "COMPONENT TELEMETRY";
                 if (telemetryTypeBadgeText != null) telemetryTypeBadgeText.text = "[STANDBY]";
-                if (telemetryWeightText != null) telemetryWeightText.text = "Mass: --";
+                if (telemetryWeightText != null)
+                    telemetryWeightText.text = targetWeapon != null ? $"Total: <b>{GetAttachedWeaponMass():F2} kg</b>" : "Mass: --";
                 if (telemetryStatusText != null) telemetryStatusText.text = "Status: Idle";
                 if (telemetryDescriptionText != null)
                     telemetryDescriptionText.text = "<i>Grab or point at any weapon component to inspect armorer specifications and technical details...</i>";
@@ -313,7 +349,9 @@ namespace VRWeaponSimulator.UI
 
             if (telemetryStatusText != null)
             {
-                telemetryStatusText.text = "Status: <color=#00E5FF>Held in VR Hand</color>";
+                telemetryStatusText.text = _currentlyInspectedIsHeld
+                    ? "Status: <color=#00E5FF>Held in VR Hand</color>"
+                    : "Status: <color=#FFD166>Pointed / Hovered</color>";
             }
 
             if (telemetryDescriptionText != null)
@@ -453,16 +491,16 @@ namespace VRWeaponSimulator.UI
 
             foreach (var socket in socketsRoot.GetComponentsInChildren<WeaponSocket>())
             {
-                if (socket.hasSelection && socket.firstInteractableSelected != null)
-                {
-                    var part = socket.firstInteractableSelected;
-                    socket.interactionManager.SelectExit((UnityEngine.XR.Interaction.Toolkit.Interactors.IXRSelectInteractor)socket, (UnityEngine.XR.Interaction.Toolkit.Interactables.IXRSelectInteractable)part);
+                if (socket == null || !socket.hasSelection || socket.firstInteractableSelected == null || socket.interactionManager == null)
+                    continue;
 
-                    if (part.transform.TryGetComponent<Rigidbody>(out var rb))
-                    {
-                        rb.isKinematic = false;
-                        rb.linearVelocity = (Random.insideUnitSphere + Vector3.up * 0.5f) * 0.3f;
-                    }
+                var part = socket.firstInteractableSelected;
+                socket.interactionManager.SelectExit((UnityEngine.XR.Interaction.Toolkit.Interactors.IXRSelectInteractor)socket, (UnityEngine.XR.Interaction.Toolkit.Interactables.IXRSelectInteractable)part);
+
+                if (part.transform.TryGetComponent<Rigidbody>(out var rb))
+                {
+                    rb.isKinematic = false;
+                    rb.linearVelocity = (Random.insideUnitSphere + Vector3.up * 0.5f) * 0.3f;
                 }
             }
 

@@ -15,6 +15,7 @@ namespace VRWeaponSimulator
         private static AudioClip _grabClip;
         private static AudioClip _buttonHoverClip;
         private static AudioClip _buttonClickClip;
+        private static AudioClip _blockedClip;
 
         public static AudioClip SnapClip => _snapClip ??= GenerateSnapSound();
         public static AudioClip RackBackClip => _rackBackClip ??= GenerateRackBackSound();
@@ -23,6 +24,7 @@ namespace VRWeaponSimulator
         public static AudioClip GrabClip => _grabClip ??= GenerateGrabSound();
         public static AudioClip ButtonHoverClip => _buttonHoverClip ??= GenerateButtonHoverSound();
         public static AudioClip ButtonClickClip => _buttonClickClip ??= GenerateButtonClickSound();
+        public static AudioClip BlockedClip => _blockedClip ??= GenerateBlockedSound();
 
         private const int PoolSize = 8;
         private static GameObject _poolRoot;
@@ -222,6 +224,26 @@ namespace VRWeaponSimulator
             }
 
             AudioClip clip = AudioClip.Create("Procedural_UIClick", samples, 1, sampleRate, false);
+            clip.SetData(data, 0);
+            return clip;
+        }
+
+        private static AudioClip GenerateBlockedSound()
+        {
+            int sampleRate = 44100;
+            float duration = 0.14f;
+            int samples = (int)(sampleRate * duration);
+            float[] data = new float[samples];
+
+            for (int i = 0; i < samples; i++)
+            {
+                float t = (float)i / sampleRate;
+                float env = (t < 0.05f) ? Mathf.Exp(-t * 45f) : (t >= 0.07f ? Mathf.Exp(-(t - 0.07f) * 45f) : 0f);
+                float tone = Mathf.Sin(2f * Mathf.PI * 220f * t) * 0.65f + Mathf.Sin(2f * Mathf.PI * 165f * t) * 0.35f;
+                data[i] = tone * env;
+            }
+
+            AudioClip clip = AudioClip.Create("Procedural_Blocked", samples, 1, sampleRate, false);
             clip.SetData(data, 0);
             return clip;
         }

@@ -144,25 +144,46 @@ namespace VRWeaponSimulator
                 if (!_hasInitialized && (object)interactable == (object)startingSelectedInteractable)
                     return true;
 
-                foreach (var socket in requiredSockets)
-                {
-                    if (socket == null) continue;
-                    if (!socket.hasSelection) return false;
-                }
+                if (!AreRequiredSocketsSatisfied())
+                    return false;
             }
 
             return true;
         }
 
+        public bool AreRequiredSocketsSatisfied()
+        {
+            foreach (var socket in requiredSockets)
+            {
+                if (socket == null) continue;
+                if (!socket.hasSelection) return false;
+            }
+            return true;
+        }
+
         private void OnHoverEnterHaptics(HoverEnterEventArgs args)
         {
+            if (args.interactableObject is not XRGrabInteractable grab) return;
+
+            var part = grab.GetComponent<WeaponPart>();
+            bool isBlockedPrerequisite = weaponBase != null
+                && weaponBase.assemblyMode == AssemblyMode.RealisticArmorer
+                && expectedPart != null
+                && part == expectedPart
+                && !AreRequiredSocketsSatisfied();
+
+            if (isBlockedPrerequisite)
+            {
+                WeaponSoundManager.PlayAtPoint(WeaponSoundManager.BlockedClip, transform.position, 0.55f);
+                if (enableHaptics)
+                    WeaponHaptics.SendImpulseToHolders(grab, Mathf.Clamp01(detachHapticAmplitude * 1.1f), 0.10f);
+                return;
+            }
+
             if (!enableHaptics) return;
 
             // Send subtle hover feedback to the hand holding the part entering this socket
-            if (args.interactableObject is XRGrabInteractable grab)
-            {
-                WeaponHaptics.SendImpulseToHolders(grab, hoverHapticAmplitude, hoverHapticDuration);
-            }
+            WeaponHaptics.SendImpulseToHolders(grab, hoverHapticAmplitude, hoverHapticDuration);
         }
 
         private void OnPartAttached(SelectEnterEventArgs args)
