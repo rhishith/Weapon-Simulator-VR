@@ -53,23 +53,17 @@ namespace VRWeaponSimulator
         public UnityEvent onBoltReleased;
 
         private XRGrabInteractable _grab;
-        private WeaponPart _part;
-        private Vector3 _initialLocalPosition;
-        private Quaternion _initialLocalRotation;
         private float _currentRackDistance = 0f;
         private bool _wasChamberThresholdReached = false;
         private IXRInteractor _lastHandInteractor;
 
         public bool IsAttachedToSocket => socket != null && socket.hasSelection && socket.interactablesSelected.Contains(_grab);
         public float CurrentRackDistance => _currentRackDistance;
-        public float NormalizedRackDistance => Mathf.Clamp01(_currentRackDistance / maxRackDistance);
+        public float NormalizedRackDistance => maxRackDistance > 0f ? Mathf.Clamp01(_currentRackDistance / maxRackDistance) : 0f;
 
         private void Awake()
         {
             _grab = GetComponent<XRGrabInteractable>();
-            _part = GetComponent<WeaponPart>();
-            _initialLocalPosition = Vector3.zero;
-            _initialLocalRotation = Quaternion.identity;
 
             if (weaponBase == null)
                 weaponBase = GetComponentInParent<WeaponBase>();
@@ -151,10 +145,15 @@ namespace VRWeaponSimulator
                 }
             }
 
+            if (localRackAxis.sqrMagnitude < 1e-6f)
+                return;
+
+            Vector3 normalizedAxis = localRackAxis.normalized;
+            Vector3 worldAxis = socket.transform.TransformDirection(normalizedAxis);
+
             if (isGrabbedByHand && handInteractor != null)
             {
                 // Project hand position along the rack axis
-                Vector3 worldAxis = socket.transform.TransformDirection(localRackAxis.normalized);
                 Vector3 toHand = handInteractor.transform.position - socket.transform.position;
                 float projectedDist = Vector3.Dot(toHand, worldAxis);
 
@@ -221,7 +220,7 @@ namespace VRWeaponSimulator
             }
 
             // Apply position to transform relative to socket
-            Vector3 worldRackOffset = socket.transform.TransformDirection(localRackAxis.normalized) * _currentRackDistance;
+            Vector3 worldRackOffset = worldAxis * _currentRackDistance;
             transform.position = socket.transform.position + worldRackOffset;
             transform.rotation = socket.transform.rotation;
         }

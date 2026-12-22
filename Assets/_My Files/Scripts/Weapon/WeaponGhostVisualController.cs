@@ -1,5 +1,5 @@
-using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.XR.Interaction.Toolkit.Interactors;
 
 namespace VRWeaponSimulator
 {
@@ -13,6 +13,10 @@ namespace VRWeaponSimulator
         [Header("References")]
         public WeaponBase weaponBase;
         public GameObject ghostRoot;
+
+        [Header("Display Settings")]
+        [Tooltip("Master toggle for ghost visuals. Controls child ghost objects without disabling this component.")]
+        public bool ghostsEnabled = true;
 
         [Header("Proximity Settings")]
         [Tooltip("If true, detached ghosts only illuminate when the player holds the matching part near the weapon.")]
@@ -28,6 +32,9 @@ namespace VRWeaponSimulator
         private float _checkTimer = 0f;
         private const float CheckInterval = 0.05f; // 20Hz update is plenty for distance checks
 
+        private WeaponSocket[] _cachedSockets;
+        private GameObject[] _cachedGhostObjects;
+
         private void Awake()
         {
             if (ghostRoot == null)
@@ -35,6 +42,8 @@ namespace VRWeaponSimulator
 
             if (weaponBase == null)
                 weaponBase = GetComponentInParent<WeaponBase>();
+
+            CacheSocketsAndGhosts();
         }
 
         private void OnEnable()
@@ -44,6 +53,7 @@ namespace VRWeaponSimulator
             weaponBase.onWeaponFullyAssembled.AddListener(OnFullyAssembled);
             weaponBase.onWeaponIncomplete.AddListener(OnIncomplete);
 
+            CacheSocketsAndGhosts();
             RefreshVisibility();
         }
 
@@ -57,7 +67,7 @@ namespace VRWeaponSimulator
 
         private void Update()
         {
-            if (!useProximityFading || showAllGhostsWhenIncomplete || weaponBase == null || weaponBase.isFullyAssembled)
+            if (!ghostsEnabled || !useProximityFading || showAllGhostsWhenIncomplete || weaponBase == null || weaponBase.isFullyAssembled)
                 return;
 
             _checkTimer += Time.deltaTime;
@@ -67,24 +77,93 @@ namespace VRWeaponSimulator
             UpdateProximityGhosts();
         }
 
-        private void UpdateProximityGhosts()
+        public void CacheSocketsAndGhosts()
         {
+            if (weaponBase == null || ghostRoot == null)
+            {
+                _cachedSockets = null;
+                _cachedGhostObjects = null;
+                return;
+            }
+
             Transform socketsRoot = weaponBase.transform.Find("Sockets");
             Transform ghostRootT = ghostRoot.transform;
-            if (socketsRoot == null || ghostRootT == null) return;
-
-            foreach (var socket in socketsRoot.GetComponentsInChildren<WeaponSocket>())
+            if (socketsRoot == null || ghostRootT == null)
             {
+                _cachedSockets = null;
+                _cachedGhostObjects = null;
+                return;
+            }
+
+            _cachedSockets = socketsRoot.GetComponentsInChildren<WeaponSocket>(true);
+            _cachedGhostObjects = new GameObject[_cachedSockets.Length];
+
+            for (int i = 0; i < _cachedSockets.Length; i++)
+            {
+                var socket = _cachedSockets[i];
                 if (socket == null) continue;
 
-                Transform ghostPart = ghostRootT.Find(socket.name);
-                if (ghostPart == null) continue;
+                if (socket.ghostMesh != null)
+                {
+                    _cachedGhostObjects[i] = socket.ghostMesh;
+                }
+                else
+                {
+                    Transform found = ghostRootT.Find(socket.name);
+                    if (found != null)
+                        _cachedGhostObjects[i] = found.gameObject;
+                }
+            }
+        }
+
+        public void SetGhostMode(bool enabledState, bool proximityFading, bool showAllWhenIncomplete)
+        {
+            ghostsEnabled = enabledState;
+            useProximityFading = proximityFading;
+            showAllGhostsWhenIncomplete = showAllWhenIncomplete;
+
+            // Ensure controller stays active so it can keep responding to weapon events
+            if (ghostRoot != null && !ghostRoot.activeSelf && ghostRoot == gameObject)
+                ghostRoot.SetActive(true);
+
+            RefreshVisibility();
+        }
+
+        private void SetAllGhostsActive(bool active)
+        {
+            if (_cachedGhostObjects == null)
+                CacheSocketsAndGhosts();
+
+            if (_cachedGhostObjects != null)
+            {
+                for (int i = 0; i < _cachedGhostObjects.Length; i++)
+                {
+                    var g = _cachedGhostObjects[i];
+                    if (g != null && g.activeSelf != active)
+                        g.SetActive(active);
+                }
+            }
+        }
+
+        private void UpdateProximityGhosts()
+        {
+            if (_cachedSockets == null || _cachedGhostObjects == null)
+            {
+                CacheSocketsAndGhosts();
+                if (_cachedSockets == null || _cachedGhostObjects == null) return;
+            }
+
+            for (int i = 0; i < _cachedSockets.Length; i++)
+            {
+                var socket = _cachedSockets[i];
+                var ghostObj = _cachedGhostObjects[i];
+                if (socket == null || ghostObj == null) continue;
 
                 // If already attached, ghost should always stay hidden
                 if (socket.hasSelection)
                 {
-                    if (ghostPart.gameObject.activeSelf)
-                        ghostPart.gameObject.SetActive(false);
+                    if (ghostObj.activeSelf)
+                        ghostObj.SetActive(false);
                     continue;
                 }
 
@@ -93,9 +172,10 @@ namespace VRWeaponSimulator
                 if (socket.expectedPart != null && socket.expectedPart.GrabInteractable != null)
                 {
                     bool isGrabbedByHand = false;
-                    foreach (var interactor in socket.expectedPart.GrabInteractable.interactorsSelecting)
+                    var interactors = socket.expectedPart.GrabInteractable.interactorsSelecting;
+                    for (int j = 0; j < interactors.Count; j++)
                     {
-                        if (interactor is not UnityEngine.XR.Interaction.Toolkit.Interactors.XRSocketInteractor)
+                        if (interactors[j] is not XRSocketInteractor)
                         {
                             isGrabbedByHand = true;
                             break;
@@ -112,37 +192,53 @@ namespace VRWeaponSimulator
                     }
                 }
 
-                if (ghostPart.gameObject.activeSelf != shouldShow)
+                if (ghostObj.activeSelf != shouldShow)
                 {
-                    ghostPart.gameObject.SetActive(shouldShow);
+                    ghostObj.SetActive(shouldShow);
                 }
             }
         }
 
         private void OnFullyAssembled()
         {
-            if (ghostRoot != null)
-                ghostRoot.SetActive(false);
+            // Keep controller GameObject active so it remains subscribed to onWeaponIncomplete.
+            // Hide child ghost meshes instead of deactivating this GameObject.
+            SetAllGhostsActive(false);
         }
 
         private void OnIncomplete()
         {
-            if (ghostRoot != null)
-                ghostRoot.SetActive(true);
+            if (!ghostsEnabled)
+            {
+                SetAllGhostsActive(false);
+                return;
+            }
+
+            if (_cachedSockets == null || _cachedGhostObjects == null)
+                CacheSocketsAndGhosts();
 
             if (showAllGhostsWhenIncomplete)
             {
-                // Show all unattached ghosts
-                Transform socketsRoot = weaponBase.transform.Find("Sockets");
-                if (socketsRoot != null)
+                if (_cachedSockets == null || _cachedGhostObjects == null) return;
+
+                for (int i = 0; i < _cachedSockets.Length; i++)
                 {
-                    foreach (var s in socketsRoot.GetComponentsInChildren<WeaponSocket>())
-                    {
-                        Transform g = ghostRoot.transform.Find(s.name);
-                        if (g != null)
-                            g.gameObject.SetActive(!s.hasSelection);
-                    }
+                    var socket = _cachedSockets[i];
+                    var ghostObj = _cachedGhostObjects[i];
+                    if (socket == null || ghostObj == null) continue;
+
+                    bool shouldShow = !socket.hasSelection;
+                    if (ghostObj.activeSelf != shouldShow)
+                        ghostObj.SetActive(shouldShow);
                 }
+            }
+            else if (useProximityFading)
+            {
+                UpdateProximityGhosts();
+            }
+            else
+            {
+                SetAllGhostsActive(false);
             }
         }
 
@@ -150,7 +246,7 @@ namespace VRWeaponSimulator
         {
             if (weaponBase == null) return;
 
-            if (weaponBase.isFullyAssembled)
+            if (!ghostsEnabled || weaponBase.isFullyAssembled)
                 OnFullyAssembled();
             else
                 OnIncomplete();

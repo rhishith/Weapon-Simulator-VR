@@ -24,10 +24,60 @@ namespace VRWeaponSimulator
         public static AudioClip ButtonHoverClip => _buttonHoverClip ??= GenerateButtonHoverSound();
         public static AudioClip ButtonClickClip => _buttonClickClip ??= GenerateButtonClickSound();
 
+        private const int PoolSize = 8;
+        private static GameObject _poolRoot;
+        private static AudioSource[] _audioPool;
+        private static int _poolIndex;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStatics()
+        {
+            _poolRoot = null;
+            _audioPool = null;
+            _poolIndex = 0;
+        }
+
         public static void PlayAtPoint(AudioClip clip, Vector3 position, float volume = 1f)
         {
-            if (clip != null)
+            if (clip == null) return;
+
+            if (!Application.isPlaying)
+            {
                 AudioSource.PlayClipAtPoint(clip, position, volume);
+                return;
+            }
+
+            EnsurePool();
+            var src = _audioPool[_poolIndex];
+            _poolIndex = (_poolIndex + 1) % _audioPool.Length;
+
+            if (src == null) return;
+            src.transform.position = position;
+            src.PlayOneShot(clip, Mathf.Clamp01(volume));
+        }
+
+        private static void EnsurePool()
+        {
+            if (_poolRoot != null && _audioPool != null && _audioPool.Length == PoolSize)
+                return;
+
+            _poolRoot = new GameObject("[WeaponSoundPool]");
+            Object.DontDestroyOnLoad(_poolRoot);
+            _audioPool = new AudioSource[PoolSize];
+
+            for (int i = 0; i < PoolSize; i++)
+            {
+                var go = new GameObject($"PooledAudio_{i}");
+                go.transform.SetParent(_poolRoot.transform, false);
+                var src = go.AddComponent<AudioSource>();
+                src.playOnAwake = false;
+                src.spatialBlend = 1f;
+                src.minDistance = 0.2f;
+                src.maxDistance = 12f;
+                src.rolloffMode = AudioRolloffMode.Logarithmic;
+                _audioPool[i] = src;
+            }
+            _poolIndex = 0;
         }
 
         private static AudioClip GenerateSnapSound()

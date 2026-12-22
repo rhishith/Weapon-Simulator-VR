@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.XR.Interaction.Toolkit;
 using UnityEngine.XR.Interaction.Toolkit.Interactables;
@@ -12,6 +13,8 @@ namespace VRWeaponSimulator
     [RequireComponent(typeof(XRBaseInteractable))]
     public class WeaponSecondaryGrip : MonoBehaviour
     {
+        private static readonly Dictionary<WeaponBase, WeaponSecondaryGrip> ActiveGrips = new();
+
         [Header("Weapon References")]
         public WeaponBase weaponBase;
 
@@ -27,8 +30,16 @@ namespace VRWeaponSimulator
         private XRBaseInteractable _interactable;
         private IXRInteractor _secondaryHand;
         private XRGrabInteractable _mainWeaponGrab;
+        private Quaternion _smoothedRotation;
+        private bool _hasSmoothedRotation;
 
         public bool IsBeingHeld => _secondaryHand != null;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStatics()
+        {
+            ActiveGrips.Clear();
+        }
 
         private void Awake()
         {
@@ -60,6 +71,8 @@ namespace VRWeaponSimulator
                 _interactable.selectEntered.RemoveListener(OnSelectEntered);
                 _interactable.selectExited.RemoveListener(OnSelectExited);
             }
+
+            ReleaseOwnership();
         }
 
         private void OnSelectEntered(SelectEnterEventArgs args)
@@ -67,6 +80,12 @@ namespace VRWeaponSimulator
             if (args.interactorObject is not XRSocketInteractor)
             {
                 _secondaryHand = args.interactorObject;
+                if (weaponBase != null)
+                {
+                    ActiveGrips[weaponBase] = this;
+                    _smoothedRotation = weaponBase.transform.rotation;
+                    _hasSmoothedRotation = true;
+                }
 
                 if (enableHaptics)
                     WeaponHaptics.SendImpulse(_secondaryHand, gripHapticAmplitude, gripHapticDuration);
@@ -77,26 +96,61 @@ namespace VRWeaponSimulator
         {
             if (args.interactorObject == _secondaryHand)
             {
-                _secondaryHand = null;
+                ReleaseOwnership();
+            }
+        }
+
+        private void ReleaseOwnership()
+        {
+            _secondaryHand = null;
+            _hasSmoothedRotation = false;
+            if (weaponBase != null && ActiveGrips.TryGetValue(weaponBase, out var active) && active == this)
+            {
+                ActiveGrips.Remove(weaponBase);
             }
         }
 
         private void LateUpdate()
         {
-            // Only stabilize when both the main weapon and this secondary grip are held
+            // Only stabilize when both the main weapon and this secondary grip are held,
+            // and only let one secondary grip drive a given weapon at a time.
             if (_secondaryHand == null || weaponBase == null) return;
+            if (ActiveGrips.TryGetValue(weaponBase, out var active) && active != this) return;
+
+            if (_mainWeaponGrab == null)
+                _mainWeaponGrab = weaponBase.GetComponent<XRGrabInteractable>();
 
             // Check if main weapon is held
             if (_mainWeaponGrab != null && _mainWeaponGrab.interactorsSelecting.Count > 0)
             {
                 var mainHand = _mainWeaponGrab.interactorsSelecting[0];
+                Transform attach = _mainWeaponGrab.attachTransform != null
+                    ? _mainWeaponGrab.attachTransform
+                    : weaponBase.transform;
 
-                Vector3 targetForward = (_secondaryHand.transform.position - mainHand.transform.position).normalized;
+                Vector3 pivot = mainHand.transform.position;
+                Vector3 targetForward = (_secondaryHand.transform.position - pivot).normalized;
                 if (targetForward.sqrMagnitude > 0.001f)
                 {
                     Quaternion targetRotation = Quaternion.LookRotation(targetForward, mainHand.transform.up);
-                    weaponBase.transform.rotation = Quaternion.Slerp(weaponBase.transform.rotation, targetRotation, rotationSmoothing * Time.deltaTime);
+                    if (!_hasSmoothedRotation)
+                    {
+                        _smoothedRotation = weaponBase.transform.rotation;
+                        _hasSmoothedRotation = true;
+                    }
+
+                    float t = 1f - Mathf.Exp(-rotationSmoothing * Time.deltaTime);
+                    _smoothedRotation = Quaternion.Slerp(_smoothedRotation, targetRotation, t);
+
+                    // Preserve the attach point offset relative to the main hand when applying rotation
+                    Vector3 attachLocalOffset = Quaternion.Inverse(weaponBase.transform.rotation) * (attach.position - weaponBase.transform.position);
+                    weaponBase.transform.rotation = _smoothedRotation;
+                    weaponBase.transform.position = pivot - (_smoothedRotation * attachLocalOffset);
                 }
+            }
+            else
+            {
+                _hasSmoothedRotation = false;
             }
         }
     }

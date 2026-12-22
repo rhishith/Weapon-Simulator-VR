@@ -2,7 +2,6 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Events;
 using UnityEngine.InputSystem;
-using UnityEngine.XR.Interaction.Toolkit.Interactables;
 
 namespace VRWeaponSimulator
 {
@@ -43,11 +42,9 @@ namespace VRWeaponSimulator
 
         private const string PartsRootName = "Parts";
         private const string SocketsRootName = "Sockets";
-        private XRGrabInteractable _grab;
 
         private void Awake()
         {
-            _grab = GetComponent<XRGrabInteractable>();
             AutoCollectParts();
             AutoFindSpecialComponents();
         }
@@ -61,7 +58,10 @@ namespace VRWeaponSimulator
         {
             if (ejectMagAction.action != null)
             {
-                ejectMagAction.action.Enable();
+                // Only manage Enable/Disable for embedded actions; shared InputActionReferences
+                // may be used by other active objects.
+                if (ejectMagAction.reference == null)
+                    ejectMagAction.action.Enable();
                 ejectMagAction.action.performed += OnEjectActionPerformed;
             }
         }
@@ -71,7 +71,8 @@ namespace VRWeaponSimulator
             if (ejectMagAction.action != null)
             {
                 ejectMagAction.action.performed -= OnEjectActionPerformed;
-                ejectMagAction.action.Disable();
+                if (ejectMagAction.reference == null)
+                    ejectMagAction.action.Disable();
             }
         }
 
@@ -126,11 +127,16 @@ namespace VRWeaponSimulator
             }
 
             allParts.Clear();
-            allParts.AddRange(partsRoot.GetComponentsInChildren<WeaponPart>());
+            foreach (var part in partsRoot.GetComponentsInChildren<WeaponPart>())
+            {
+                if (part != null && !allParts.Contains(part))
+                    allParts.Add(part);
+            }
         }
 
         public void RegisterPart(WeaponPart part)
         {
+            if (part == null) return;
             if (!attachedParts.Contains(part))
             {
                 attachedParts.Add(part);

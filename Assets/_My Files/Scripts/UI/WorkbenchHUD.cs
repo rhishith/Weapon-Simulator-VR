@@ -65,9 +65,73 @@ namespace VRWeaponSimulator.UI
             if (targetWeapon == null)
                 targetWeapon = FindFirstObjectByType<WeaponBase>();
 
+            SyncCurrentWeaponIndex();
+            EnsureButtonBindings();
             RegisterWeaponEvents();
+            ApplyGhostMode();
             UpdateDisplay();
             UpdateWeaponTabsVisual();
+            UpdateTelemetryDisplay();
+        }
+
+        private void SyncCurrentWeaponIndex()
+        {
+            if (targetWeapon == null || availableWeaponPrefabs == null) return;
+
+            string targetName = targetWeapon.name;
+            for (int i = 0; i < availableWeaponPrefabs.Count; i++)
+            {
+                var prefab = availableWeaponPrefabs[i];
+                if (prefab != null && (prefab.name == targetName || prefab.name == targetWeapon.weaponName))
+                {
+                    currentWeaponIndex = i;
+                    return;
+                }
+            }
+        }
+
+        /// <summary>
+        /// Ensures HUD buttons work even if serialized persistent listeners are missing
+        /// (e.g., older scenes rebuilt before persistent listener serialization).
+        /// Skips any button that already has persistent listeners to avoid double-firing.
+        /// </summary>
+        private void EnsureButtonBindings()
+        {
+            if (weaponTabButtons != null)
+            {
+                for (int i = 0; i < weaponTabButtons.Count; i++)
+                {
+                    var tabBtn = weaponTabButtons[i];
+                    if (tabBtn == null || tabBtn.onClick.GetPersistentEventCount() > 0) continue;
+
+                    int capturedIndex = i;
+                    tabBtn.onClick.RemoveAllListeners();
+                    tabBtn.onClick.AddListener(() => SelectWeapon(capturedIndex));
+                }
+            }
+
+            BindActionButtonByName("Btn_FieldStrip", FieldStripWeapon);
+            BindActionButtonByName("Btn_AssembleAll", AssembleAllParts);
+            BindActionButtonByName("Btn_EjectMag", EjectMagazine);
+            BindActionButtonByName("Btn_CycleBolt", CycleBoltAction);
+            BindActionButtonByName("Btn_ToggleMode", ToggleAssemblyMode);
+            BindActionButtonByName("Btn_ToggleGhosts", CycleGhostMode);
+        }
+
+        private void BindActionButtonByName(string objectName, UnityEngine.Events.UnityAction action)
+        {
+            foreach (var btn in GetComponentsInChildren<Button>(true))
+            {
+                if (btn != null && btn.name == objectName)
+                {
+                    if (btn.onClick.GetPersistentEventCount() == 0)
+                    {
+                        btn.onClick.RemoveAllListeners();
+                        btn.onClick.AddListener(action);
+                    }
+                    return;
+                }
+            }
         }
 
         private void OnEnable()
@@ -83,6 +147,11 @@ namespace VRWeaponSimulator.UI
         private void RegisterWeaponEvents()
         {
             if (targetWeapon == null) return;
+
+            targetWeapon.onWeaponFullyAssembled.RemoveListener(UpdateDisplay);
+            targetWeapon.onWeaponIncomplete.RemoveListener(UpdateDisplay);
+            targetWeapon.onWeaponChambered.RemoveListener(UpdateDisplay);
+            targetWeapon.onMagazineEjected.RemoveListener(UpdateDisplay);
 
             targetWeapon.onWeaponFullyAssembled.AddListener(UpdateDisplay);
             targetWeapon.onWeaponIncomplete.AddListener(UpdateDisplay);
@@ -309,6 +378,7 @@ namespace VRWeaponSimulator.UI
             if (prefab == null) return;
 
             UnregisterWeaponEvents();
+            _currentlyInspectedPart = null;
 
             // Destroy current weapon on table safely
             if (targetWeapon != null)
@@ -328,6 +398,7 @@ namespace VRWeaponSimulator.UI
             RegisterWeaponEvents();
             ApplyGhostMode();
             UpdateDisplay();
+            UpdateTelemetryDisplay();
             UpdateWeaponTabsVisual();
 
             StartCoroutine(AssembleOnSpawnRoutine());
@@ -408,15 +479,26 @@ namespace VRWeaponSimulator.UI
             Transform socketsRoot = targetWeapon.transform.Find("Sockets");
             if (socketsRoot == null) return;
 
-            foreach (var socket in socketsRoot.GetComponentsInChildren<WeaponSocket>())
+            var sockets = socketsRoot.GetComponentsInChildren<WeaponSocket>(true);
+            // Multi-pass loop satisfies requiredSockets dependencies in RealisticArmorer mode
+            bool attachedAny = true;
+            int safetyPasses = sockets.Length + 1;
+            while (attachedAny && safetyPasses-- > 0)
             {
-                if (!socket.hasSelection && socket.expectedPart != null)
+                attachedAny = false;
+                foreach (var socket in sockets)
                 {
+                    if (socket == null || socket.hasSelection || socket.expectedPart == null) continue;
                     var grab = socket.expectedPart.GrabInteractable;
-                    if (grab != null)
-                    {
-                        socket.interactionManager.SelectEnter((UnityEngine.XR.Interaction.Toolkit.Interactors.IXRSelectInteractor)socket, (UnityEngine.XR.Interaction.Toolkit.Interactables.IXRSelectInteractable)grab);
-                    }
+                    if (grab == null || socket.interactionManager == null) continue;
+
+                    var interactor = (UnityEngine.XR.Interaction.Toolkit.Interactors.IXRSelectInteractor)socket;
+                    var interactable = (UnityEngine.XR.Interaction.Toolkit.Interactables.IXRSelectInteractable)grab;
+                    if (!socket.CanSelect(interactable)) continue;
+
+                    socket.interactionManager.SelectEnter(interactor, interactable);
+                    if (socket.hasSelection)
+                        attachedAny = true;
                 }
             }
 
@@ -480,36 +562,28 @@ namespace VRWeaponSimulator.UI
             if (targetWeapon == null) return;
 
             var ghostCtrl = targetWeapon.GetComponentInChildren<WeaponGhostVisualController>(true);
-            Transform ghostRoot = targetWeapon.transform.Find("Ghost Visuals");
-
-            switch (_currentGhostMode)
+            if (ghostCtrl != null)
             {
-                case GhostDisplayMode.Proximity:
-                    if (ghostRoot != null) ghostRoot.gameObject.SetActive(true);
-                    if (ghostCtrl != null)
-                    {
-                        ghostCtrl.useProximityFading = true;
-                        ghostCtrl.showAllGhostsWhenIncomplete = false;
-                    }
-                    break;
+                switch (_currentGhostMode)
+                {
+                    case GhostDisplayMode.Proximity:
+                        ghostCtrl.SetGhostMode(true, true, false);
+                        break;
 
-                case GhostDisplayMode.AlwaysOn:
-                    if (ghostRoot != null) ghostRoot.gameObject.SetActive(true);
-                    if (ghostCtrl != null)
-                    {
-                        ghostCtrl.useProximityFading = false;
-                        ghostCtrl.showAllGhostsWhenIncomplete = true;
-                    }
-                    break;
+                    case GhostDisplayMode.AlwaysOn:
+                        ghostCtrl.SetGhostMode(true, false, true);
+                        break;
 
-                case GhostDisplayMode.Disabled:
-                    if (ghostRoot != null) ghostRoot.gameObject.SetActive(false);
-                    if (ghostCtrl != null)
-                    {
-                        ghostCtrl.useProximityFading = false;
-                        ghostCtrl.showAllGhostsWhenIncomplete = false;
-                    }
-                    break;
+                    case GhostDisplayMode.Disabled:
+                        ghostCtrl.SetGhostMode(false, false, false);
+                        break;
+                }
+            }
+            else
+            {
+                Transform ghostRoot = targetWeapon.transform.Find("Ghost Visuals");
+                if (ghostRoot != null)
+                    ghostRoot.gameObject.SetActive(_currentGhostMode != GhostDisplayMode.Disabled);
             }
         }
     }

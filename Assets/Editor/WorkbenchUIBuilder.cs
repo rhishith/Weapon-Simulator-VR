@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using TMPro;
 using UnityEditor;
+using UnityEditor.Events;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.UI;
@@ -114,7 +115,7 @@ namespace VRWeaponSimulator.Editor
                 string label = i < tabLabels.Length ? tabLabels[i] : weaponPrefabs[i].name;
 
                 Button tabBtn = CreateButton(tabsRoot.transform, $"Tab_{label}", label, roundSprite, font, 13, new Color(0.12f, 0.16f, 0.22f, 0.9f), Color.white);
-                tabBtn.onClick.AddListener(() => hudComp.SelectWeapon(capturedIndex));
+                UnityEventTools.AddIntPersistentListener(tabBtn.onClick, hudComp.SelectWeapon, capturedIndex);
                 hudComp.weaponTabButtons.Add(tabBtn);
             }
 
@@ -197,28 +198,28 @@ namespace VRWeaponSimulator.Editor
 
             // 1. Field Strip
             var btnStrip = CreateButton(grid.transform, "Btn_FieldStrip", "FIELD STRIP", roundSprite, font, 14, new Color(0.85f, 0.35f, 0.15f, 0.85f), Color.white);
-            btnStrip.onClick.AddListener(hudComp.FieldStripWeapon);
+            UnityEventTools.AddPersistentListener(btnStrip.onClick, hudComp.FieldStripWeapon);
 
             // 2. Assemble All
             var btnAssemble = CreateButton(grid.transform, "Btn_AssembleAll", "ASSEMBLE ALL", roundSprite, font, 14, new Color(0.12f, 0.75f, 0.45f, 0.85f), Color.white);
-            btnAssemble.onClick.AddListener(hudComp.AssembleAllParts);
+            UnityEventTools.AddPersistentListener(btnAssemble.onClick, hudComp.AssembleAllParts);
 
             // 3. Eject Magazine
             var btnMag = CreateButton(grid.transform, "Btn_EjectMag", "EJECT MAGAZINE", roundSprite, font, 14, new Color(0.10f, 0.55f, 0.85f, 0.85f), Color.white);
-            btnMag.onClick.AddListener(hudComp.EjectMagazine);
+            UnityEventTools.AddPersistentListener(btnMag.onClick, hudComp.EjectMagazine);
 
             // 4. Cycle Bolt / Rack
             var btnBolt = CreateButton(grid.transform, "Btn_CycleBolt", "CYCLE BOLT", roundSprite, font, 14, new Color(0.25f, 0.45f, 0.85f, 0.85f), Color.white);
-            btnBolt.onClick.AddListener(hudComp.CycleBoltAction);
+            UnityEventTools.AddPersistentListener(btnBolt.onClick, hudComp.CycleBoltAction);
 
             // 5. Assembly Mode Toggle
             var btnMode = CreateButton(grid.transform, "Btn_ToggleMode", "MODE: REALISTIC", roundSprite, font, 13, new Color(0.45f, 0.25f, 0.75f, 0.85f), Color.white);
-            btnMode.onClick.AddListener(hudComp.ToggleAssemblyMode);
+            UnityEventTools.AddPersistentListener(btnMode.onClick, hudComp.ToggleAssemblyMode);
             hudComp.modeButtonText = btnMode.GetComponentInChildren<TMP_Text>();
 
             // 6. Ghost Visuals Toggle
             var btnGhost = CreateButton(grid.transform, "Btn_ToggleGhosts", "GHOSTS: PROXIMITY", roundSprite, font, 13, new Color(0.20f, 0.28f, 0.38f, 0.85f), Color.white);
-            btnGhost.onClick.AddListener(hudComp.CycleGhostMode);
+            UnityEventTools.AddPersistentListener(btnGhost.onClick, hudComp.CycleGhostMode);
             hudComp.ghostButtonText = btnGhost.GetComponentInChildren<TMP_Text>();
 
             // ==============================================================

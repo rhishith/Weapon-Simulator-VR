@@ -184,10 +184,20 @@ namespace VRWeaponSimulator
                 }
             }
 
-            // Snap transform perfectly
-            var t = args.interactableObject.transform;
-            t.localPosition = Vector3.zero;
-            t.localRotation = Quaternion.identity;
+            // Snap transform in world space so non-reparented Parts align cleanly to the socket
+            if (args.interactableObject != null)
+            {
+                var t = args.interactableObject.transform;
+                Transform targetAttach = GetAttachTransform(args.interactableObject);
+                if (targetAttach != null)
+                {
+                    t.SetPositionAndRotation(targetAttach.position, targetAttach.rotation);
+                }
+                else
+                {
+                    t.SetPositionAndRotation(transform.position, transform.rotation);
+                }
+            }
 
             if (ghostMesh != null)
                 ghostMesh.SetActive(false);
