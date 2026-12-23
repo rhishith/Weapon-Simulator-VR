@@ -205,6 +205,7 @@ public class WeaponFullAutoBuilder : EditorWindow
 
             var partComp = AddIfMissing<WeaponPart>(part);
             var grab = AddIfMissing<UnityEngine.XR.Interaction.Toolkit.Interactables.XRGrabInteractable>(part);
+            grab.throwOnDetach = false;
 
             var partBox = part.GetComponent<BoxCollider>();
             if (partBox == null)
@@ -296,8 +297,14 @@ public class WeaponFullAutoBuilder : EditorWindow
                 }
             }
 
-            // Secondary Grip (Handguard / Grip)
-            if (!isSlide && (partName.Contains("Grip") || partName.Contains("BarrelGuard") || data.type == PartType.Grip))
+            // Secondary Grip (Handguard / Grip; exclude Pistol_G_BarrelGuard)
+            if (partName == "Pistol_G_BarrelGuard")
+            {
+                var strayGrip = part.GetComponent<WeaponSecondaryGrip>();
+                if (strayGrip != null)
+                    DestroyImmediate(strayGrip);
+            }
+            else if (!isSlide && (partName.Contains("Grip") || partName.Contains("BarrelGuard") || data.type == PartType.Grip))
             {
                 var gripComp = AddIfMissing<WeaponSecondaryGrip>(part);
                 gripComp.weaponBase = weaponBase;
@@ -335,6 +342,7 @@ public class WeaponFullAutoBuilder : EditorWindow
 
             var partComp = AddIfMissing<WeaponPart>(part);
             var grab = AddIfMissing<UnityEngine.XR.Interaction.Toolkit.Interactables.XRGrabInteractable>(part);
+            grab.throwOnDetach = false;
 
             var partBox = part.GetComponent<BoxCollider>();
             if (partBox == null)
@@ -424,8 +432,8 @@ public class WeaponFullAutoBuilder : EditorWindow
                 weaponBase.weaponSlide = slideComp;
             }
 
-            // Secondary Grip (Handguard / Grip)
-            if (!isSlide && (partName.Contains("Grip") || partName.Contains("BarrelGuard") || data.type == PartType.Grip))
+            // Secondary Grip (Handguard / Grip; exclude Pistol_G_BarrelGuard)
+            if (partName != "Pistol_G_BarrelGuard" && !isSlide && (partName.Contains("Grip") || partName.Contains("BarrelGuard") || data.type == PartType.Grip))
             {
                 var gripComp = AddIfMissing<WeaponSecondaryGrip>(part);
                 gripComp.weaponBase = weaponBase;

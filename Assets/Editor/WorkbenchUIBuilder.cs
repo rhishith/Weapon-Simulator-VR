@@ -36,18 +36,39 @@ namespace VRWeaponSimulator.Editor
             Sprite outlineSprite = AssetDatabase.LoadAssetAtPath<Sprite>(OutlineSpritePath);
             TMP_FontAsset font = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(FontPath);
 
-            // Load all 9 weapon prefabs
-            string[] weaponNames = new string[] {
-                "AR_B", "AR_C", "Pistol_G", "Pistol_K",
-                "Recon_P_PreSet", "ShotGun_C", "ShotGun_E", "SMG_F", "SMG_N"
-            };
-
+            // Load weapon prefabs & labels from WeaponCatalog.asset (fallback only if catalog is missing)
+            var catalog = AssetDatabase.LoadAssetAtPath<WeaponCatalog>("Assets/_My Files/Scriptable Objects/WeaponCatalog.asset");
             List<GameObject> weaponPrefabs = new();
-            foreach (var wName in weaponNames)
+            List<string> tabLabels = new();
+
+            if (catalog != null && catalog.weapons != null && catalog.weapons.Count > 0)
             {
-                var prefab = AssetDatabase.LoadAssetAtPath<GameObject>($"{WeaponsFolder}/{wName}.prefab");
-                if (prefab != null) weaponPrefabs.Add(prefab);
+                foreach (var entry in catalog.weapons)
+                {
+                    if (entry == null || entry.prefab == null) continue;
+                    weaponPrefabs.Add(entry.prefab);
+                    tabLabels.Add(string.IsNullOrEmpty(entry.shortLabel) ? entry.prefab.name : entry.shortLabel);
+                }
             }
+            else
+            {
+                string[] fallbackNames = new string[] {
+                    "AR_B", "AR_C", "Pistol_G", "Pistol_K",
+                    "Recon_P_PreSet", "ShotGun_C", "ShotGun_E", "SMG_F", "SMG_N"
+                };
+                foreach (var wName in fallbackNames)
+                {
+                    var prefab = AssetDatabase.LoadAssetAtPath<GameObject>($"{WeaponsFolder}/{wName}.prefab");
+                    if (prefab != null)
+                    {
+                        weaponPrefabs.Add(prefab);
+                        tabLabels.Add(wName.Replace("_", "-"));
+                    }
+                }
+            }
+
+            // 2b. Clean duplicate inactive weapons in Main.unity and position active AR_C safely above autopsy_table
+            var currentWeapon = DeduplicateAndPositionSceneWeapon();
 
             // 3. Find or create WorkbenchHUD root (preserving existing pose if present)
             Vector3 hudPos = new Vector3(0.00f, 1.48f, 1.22f);
@@ -79,17 +100,19 @@ namespace VRWeaponSimulator.Editor
             hudGo.AddComponent<GraphicRaycaster>();
 
             var hudComp = hudGo.AddComponent<WorkbenchHUD>();
-            hudComp.weaponCatalog = AssetDatabase.LoadAssetAtPath<WeaponCatalog>("Assets/_My Files/Scriptable Objects/WeaponCatalog.asset");
+            hudComp.weaponCatalog = catalog;
             hudComp.partsTray = Object.FindAnyObjectByType<WeaponPartsTray>();
             hudComp.tutorialController = hudGo.AddComponent<WeaponTutorialController>();
+            hudComp.challengeController = hudGo.AddComponent<ArmorerChallengeController>();
+            hudComp.comfortSettings = hudGo.AddComponent<ComfortSettingsPanel>();
             hudComp.availableWeaponPrefabs = weaponPrefabs;
-            hudComp.weaponSpawnPosition = new Vector3(0.0f, 1.16f, 0.80f);
+            hudComp.weaponSpawnPosition = WorkbenchScenePolish.RecommendedWeaponSpawnPos;
             hudComp.weaponSpawnEulerAngles = new Vector3(0f, 90f, 0f);
 
-            // Set current weapon from scene if exists
-            var currentWeapon = Object.FindAnyObjectByType<WeaponBase>();
+            // Bind current weapon from scene if exists
             hudComp.targetWeapon = currentWeapon;
             hudComp.tutorialController.weaponBase = currentWeapon;
+            hudComp.challengeController.weaponBase = currentWeapon;
 
             // 4. Background Glass Panel
             GameObject mainBg = CreatePanel(hudGo.transform, "MainBackground", roundSprite, new Color(0.05f, 0.07f, 0.11f, 0.95f));
@@ -119,15 +142,10 @@ namespace VRWeaponSimulator.Editor
             hLayout.childForceExpandWidth = true;
             hLayout.childForceExpandHeight = true;
 
-            string[] tabLabels = new string[] {
-                "AR-B", "AR-C", "Pistol-G", "Pistol-K",
-                "Recon-P", "ShotGun-C", "ShotGun-E", "SMG-F", "SMG-N"
-            };
-
             for (int i = 0; i < weaponPrefabs.Count; i++)
             {
                 int capturedIndex = i;
-                string label = i < tabLabels.Length ? tabLabels[i] : weaponPrefabs[i].name;
+                string label = i < tabLabels.Count ? tabLabels[i] : weaponPrefabs[i].name;
 
                 Button tabBtn = CreateButton(tabsRoot.transform, $"Tab_{label}", label, roundSprite, font, 13, new Color(0.12f, 0.16f, 0.22f, 0.9f), Color.white);
                 UnityEventTools.AddIntPersistentListener(tabBtn.onClick, hudComp.SelectWeapon, capturedIndex);
@@ -199,53 +217,63 @@ namespace VRWeaponSimulator.Editor
             var actTitle = CreateText(actionsRoot.transform, "ActionsTitle", "ARMORER WORKBENCH CONTROLS", font, 13, FontStyles.Bold, new Color(0.00f, 0.90f, 1.00f), TextAlignmentOptions.Left);
             SetAnchors(actTitle.rectTransform, 0f, 0.90f, 1f, 1f, Vector2.zero, Vector2.zero);
 
-            // Button Grid (3 rows x 2 columns)
+            // Button Grid (5 rows x 2 columns = 10 buttons)
             GameObject grid = new GameObject("ButtonGrid");
             grid.transform.SetParent(actionsRoot.transform, false);
             var gridRect = grid.AddComponent<RectTransform>();
             SetAnchors(gridRect, 0f, 0f, 1f, 0.88f, Vector2.zero, Vector2.zero);
 
             var gl = grid.AddComponent<GridLayoutGroup>();
-            gl.cellSize = new Vector2(232, 58);
-            gl.spacing = new Vector2(8, 8);
+            gl.cellSize = new Vector2(232, 46);
+            gl.spacing = new Vector2(8, 6);
             gl.constraint = GridLayoutGroup.Constraint.FixedColumnCount;
             gl.constraintCount = 2;
 
             // 1. Field Strip
-            var btnStrip = CreateButton(grid.transform, "Btn_FieldStrip", "FIELD STRIP", roundSprite, font, 14, new Color(0.85f, 0.35f, 0.15f, 0.85f), Color.white);
+            var btnStrip = CreateButton(grid.transform, "Btn_FieldStrip", "FIELD STRIP", roundSprite, font, 13, new Color(0.85f, 0.35f, 0.15f, 0.85f), Color.white);
             UnityEventTools.AddPersistentListener(btnStrip.onClick, hudComp.FieldStripWeapon);
 
             // 2. Assemble All
-            var btnAssemble = CreateButton(grid.transform, "Btn_AssembleAll", "ASSEMBLE ALL", roundSprite, font, 14, new Color(0.12f, 0.75f, 0.45f, 0.85f), Color.white);
+            var btnAssemble = CreateButton(grid.transform, "Btn_AssembleAll", "ASSEMBLE ALL", roundSprite, font, 13, new Color(0.12f, 0.75f, 0.45f, 0.85f), Color.white);
             UnityEventTools.AddPersistentListener(btnAssemble.onClick, hudComp.AssembleAllParts);
 
             // 3. Eject Magazine
-            var btnMag = CreateButton(grid.transform, "Btn_EjectMag", "EJECT MAGAZINE", roundSprite, font, 14, new Color(0.10f, 0.55f, 0.85f, 0.85f), Color.white);
+            var btnMag = CreateButton(grid.transform, "Btn_EjectMag", "EJECT MAGAZINE", roundSprite, font, 13, new Color(0.10f, 0.55f, 0.85f, 0.85f), Color.white);
             UnityEventTools.AddPersistentListener(btnMag.onClick, hudComp.EjectMagazine);
 
             // 4. Cycle Bolt / Rack
-            var btnBolt = CreateButton(grid.transform, "Btn_CycleBolt", "CYCLE BOLT", roundSprite, font, 14, new Color(0.25f, 0.45f, 0.85f, 0.85f), Color.white);
+            var btnBolt = CreateButton(grid.transform, "Btn_CycleBolt", "CYCLE BOLT", roundSprite, font, 13, new Color(0.25f, 0.45f, 0.85f, 0.85f), Color.white);
             UnityEventTools.AddPersistentListener(btnBolt.onClick, hudComp.CycleBoltAction);
 
             // 5. Assembly Mode Toggle
-            var btnMode = CreateButton(grid.transform, "Btn_ToggleMode", "MODE: REALISTIC", roundSprite, font, 13, new Color(0.45f, 0.25f, 0.75f, 0.85f), Color.white);
+            var btnMode = CreateButton(grid.transform, "Btn_ToggleMode", "MODE: REALISTIC", roundSprite, font, 12, new Color(0.45f, 0.25f, 0.75f, 0.85f), Color.white);
             UnityEventTools.AddPersistentListener(btnMode.onClick, hudComp.ToggleAssemblyMode);
             hudComp.modeButtonText = btnMode.GetComponentInChildren<TMP_Text>();
 
             // 6. Ghost Visuals Toggle
-            var btnGhost = CreateButton(grid.transform, "Btn_ToggleGhosts", "GHOSTS: PROXIMITY", roundSprite, font, 13, new Color(0.20f, 0.28f, 0.38f, 0.85f), Color.white);
+            var btnGhost = CreateButton(grid.transform, "Btn_ToggleGhosts", "GHOSTS: PROXIMITY", roundSprite, font, 12, new Color(0.20f, 0.28f, 0.38f, 0.85f), Color.white);
             UnityEventTools.AddPersistentListener(btnGhost.onClick, hudComp.CycleGhostMode);
             hudComp.ghostButtonText = btnGhost.GetComponentInChildren<TMP_Text>();
 
             // 7. Exploded Blueprint View Toggle
-            var btnExploded = CreateButton(grid.transform, "Btn_ExplodedView", "EXPLODED VIEW", roundSprite, font, 13, new Color(0.06f, 0.52f, 0.65f, 0.85f), Color.white);
+            var btnExploded = CreateButton(grid.transform, "Btn_ExplodedView", "EXPLODED VIEW", roundSprite, font, 12, new Color(0.06f, 0.52f, 0.65f, 0.85f), Color.white);
             UnityEventTools.AddPersistentListener(btnExploded.onClick, hudComp.ToggleExplodedView);
             hudComp.explodedButtonText = btnExploded.GetComponentInChildren<TMP_Text>();
 
             // 8. Guided Tutorial Toggle
-            var btnTutorial = CreateButton(grid.transform, "Btn_Tutorial", "GUIDED TUTORIAL", roundSprite, font, 13, new Color(0.72f, 0.50f, 0.08f, 0.85f), Color.white);
+            var btnTutorial = CreateButton(grid.transform, "Btn_Tutorial", "GUIDED TUTORIAL", roundSprite, font, 12, new Color(0.72f, 0.50f, 0.08f, 0.85f), Color.white);
             UnityEventTools.AddPersistentListener(btnTutorial.onClick, hudComp.ToggleTutorial);
             hudComp.tutorialButtonText = btnTutorial.GetComponentInChildren<TMP_Text>();
+
+            // 9. Timed Armorer Challenge Toggle
+            var btnChallenge = CreateButton(grid.transform, "Btn_Challenge", "CHALLENGE MODE", roundSprite, font, 12, new Color(0.75f, 0.18f, 0.36f, 0.85f), Color.white);
+            UnityEventTools.AddPersistentListener(btnChallenge.onClick, hudComp.ToggleChallenge);
+            hudComp.challengeButtonText = btnChallenge.GetComponentInChildren<TMP_Text>();
+
+            // 10. Comfort & Audio Settings Toggle
+            var btnComfort = CreateButton(grid.transform, "Btn_Comfort", "COMFORT / AUDIO", roundSprite, font, 12, new Color(0.22f, 0.34f, 0.44f, 0.85f), Color.white);
+            UnityEventTools.AddPersistentListener(btnComfort.onClick, hudComp.ToggleComfortPanel);
+            hudComp.comfortButtonText = btnComfort.GetComponentInChildren<TMP_Text>();
 
             // ==============================================================
             // Right Column: Live Component Telemetry Card
@@ -286,6 +314,13 @@ namespace VRWeaponSimulator.Editor
             hudComp.telemetryDescriptionText.textWrappingMode = TextWrappingModes.Normal;
             SetAnchors(hudComp.telemetryDescriptionText.rectTransform, 0.05f, 0.05f, 0.95f, 0.38f, Vector2.zero, Vector2.zero);
 
+            // ==============================================================
+            // Compact Comfort & Audio Settings Overlay (initially hidden)
+            // ==============================================================
+            GameObject comfortOverlay = BuildComfortPanel(hudGo.transform, hudComp, hudComp.comfortSettings, roundSprite, outlineSprite, font);
+            hudComp.comfortPanel = comfortOverlay;
+            comfortOverlay.SetActive(false);
+
             // 9. Initial display update
             hudComp.UpdateDisplay();
 
@@ -293,6 +328,142 @@ namespace VRWeaponSimulator.Editor
             EditorSceneManager.SaveScene(EditorSceneManager.GetActiveScene());
 
             Debug.Log("[WorkbenchUIBuilder] Successfully built and saved Armorer Terminal UI in Main.unity!");
+        }
+
+        private static WeaponBase DeduplicateAndPositionSceneWeapon()
+        {
+            var allWeapons = Object.FindObjectsByType<WeaponBase>(FindObjectsInactive.Include);
+            WeaponBase keep = null;
+
+            foreach (var w in allWeapons)
+            {
+                if (w == null) continue;
+                if (w.gameObject.activeInHierarchy && (w.name == "AR_C" || keep == null))
+                {
+                    keep = w;
+                }
+            }
+
+            if (keep == null && allWeapons.Length > 0)
+            {
+                keep = allWeapons[0];
+                keep.gameObject.SetActive(true);
+            }
+
+            int removed = 0;
+            foreach (var w in allWeapons)
+            {
+                if (w == null || w == keep) continue;
+                Undo.DestroyObjectImmediate(w.gameObject);
+                removed++;
+            }
+
+            // Also remove any missing-prefab legacy weapon root (e.g. deleted Grab Weapons/AR_B.prefab)
+            foreach (var rootGo in EditorSceneManager.GetActiveScene().GetRootGameObjects())
+            {
+                if (rootGo == null || (keep != null && rootGo == keep.gameObject)) continue;
+                bool isMissing = PrefabUtility.IsPrefabAssetMissing(rootGo)
+                    || PrefabUtility.GetPrefabAssetType(rootGo) == PrefabAssetType.MissingAsset
+                    || rootGo.name.Contains("Missing Prefab");
+                if (isMissing &&
+                    (rootGo.name.StartsWith("AR_") || rootGo.name.StartsWith("Pistol_") || rootGo.name.StartsWith("SMG_") ||
+                     rootGo.name.StartsWith("ShotGun_") || rootGo.name.StartsWith("Recon_")))
+                {
+                    Undo.DestroyObjectImmediate(rootGo);
+                    removed++;
+                }
+            }
+
+            if (keep != null)
+            {
+                keep.transform.SetPositionAndRotation(WorkbenchScenePolish.RecommendedWeaponSpawnPos, Quaternion.Euler(0f, 90f, 0f));
+                EditorUtility.SetDirty(keep.transform);
+            }
+
+            if (removed > 0)
+                Debug.Log($"[WorkbenchUIBuilder] Removed {removed} inactive/duplicate weapon instance(s) from Main.unity.");
+
+            return keep;
+        }
+
+        private static GameObject BuildComfortPanel(Transform parent, WorkbenchHUD hud, ComfortSettingsPanel comfort, Sprite roundSprite, Sprite outlineSprite, TMP_FontAsset font)
+        {
+            GameObject panel = CreatePanel(parent, "ComfortPanel", roundSprite, new Color(0.06f, 0.09f, 0.14f, 0.98f));
+            SetAnchors(panel.GetComponent<RectTransform>(), 0.53f, 0.04f, 0.97f, 0.60f, Vector2.zero, Vector2.zero);
+
+            GameObject border = CreatePanel(panel.transform, "ComfortOutline", outlineSprite, new Color(0.00f, 0.90f, 1.00f, 0.45f));
+            SetAnchors(border.GetComponent<RectTransform>(), 0f, 0f, 1f, 1f, Vector2.zero, Vector2.zero);
+
+            var title = CreateText(panel.transform, "ComfortTitle", "COMFORT & AUDIO SETTINGS", font, 13, FontStyles.Bold, new Color(0.00f, 0.90f, 1.00f), TextAlignmentOptions.Left);
+            SetAnchors(title.rectTransform, 0.05f, 0.86f, 0.80f, 0.96f, Vector2.zero, Vector2.zero);
+
+            var btnClose = CreateButton(panel.transform, "Btn_ComfortClose", "X", roundSprite, font, 13, new Color(0.65f, 0.20f, 0.20f, 0.9f), Color.white);
+            SetAnchors(btnClose.GetComponent<RectTransform>(), 0.84f, 0.86f, 0.96f, 0.96f, Vector2.zero, Vector2.zero);
+            UnityEventTools.AddPersistentListener(btnClose.onClick, hud.ToggleComfortPanel);
+
+            // Row 1: Master Volume
+            comfort.masterVolumeLabel = BuildStepperRow(
+                panel.transform, "Row_Volume", "MASTER VOLUME", "100%", 0.67f, 0.81f,
+                roundSprite, font,
+                "Btn_VolDown", hud.AdjustMasterVolume, -0.1f,
+                "Btn_VolUp", hud.AdjustMasterVolume, 0.1f);
+
+            // Row 2: Haptics Scale
+            comfort.hapticsScaleLabel = BuildStepperRow(
+                panel.transform, "Row_Haptics", "HAPTICS SCALE", "100%", 0.50f, 0.64f,
+                roundSprite, font,
+                "Btn_HapticsDown", hud.AdjustHapticsScale, -0.1f,
+                "Btn_HapticsUp", hud.AdjustHapticsScale, 0.1f);
+
+            // Row 3: Turn Mode
+            var turnLabel = CreateText(panel.transform, "Lbl_TurnMode", "TURN MODE", font, 12, FontStyles.Bold, new Color(0.75f, 0.84f, 0.92f), TextAlignmentOptions.Left);
+            SetAnchors(turnLabel.rectTransform, 0.05f, 0.33f, 0.45f, 0.47f, Vector2.zero, Vector2.zero);
+
+            var btnTurn = CreateButton(panel.transform, "Btn_TurnMode", "SNAP TURN", roundSprite, font, 12, new Color(0.14f, 0.42f, 0.68f, 0.9f), Color.white);
+            SetAnchors(btnTurn.GetComponent<RectTransform>(), 0.48f, 0.33f, 0.95f, 0.47f, Vector2.zero, Vector2.zero);
+            UnityEventTools.AddPersistentListener(btnTurn.onClick, hud.ToggleSnapTurn);
+            comfort.snapTurnLabel = btnTurn.GetComponentInChildren<TMP_Text>();
+
+            // Row 4: Rig Height Offset
+            comfort.heightOffsetLabel = BuildStepperRow(
+                panel.transform, "Row_Height", "RIG HEIGHT", "0.00 m", 0.17f, 0.30f,
+                roundSprite, font,
+                "Btn_HeightDown", hud.AdjustHeightOffset, -0.05f,
+                "Btn_HeightUp", hud.AdjustHeightOffset, 0.05f);
+
+            // Row 5: Reset Defaults
+            var btnReset = CreateButton(panel.transform, "Btn_ComfortReset", "RESET DEFAULTS", roundSprite, font, 12, new Color(0.28f, 0.32f, 0.40f, 0.9f), Color.white);
+            SetAnchors(btnReset.GetComponent<RectTransform>(), 0.20f, 0.03f, 0.80f, 0.13f, Vector2.zero, Vector2.zero);
+            UnityEventTools.AddPersistentListener(btnReset.onClick, hud.ResetComfortDefaults);
+
+            return panel;
+        }
+
+        private static TMP_Text BuildStepperRow(
+            Transform parent, string rowName, string labelText, string valueText, float minY, float maxY,
+            Sprite roundSprite, TMP_FontAsset font,
+            string downName, UnityEngine.Events.UnityAction<float> downAction, float downDelta,
+            string upName, UnityEngine.Events.UnityAction<float> upAction, float upDelta)
+        {
+            GameObject row = new GameObject(rowName);
+            row.transform.SetParent(parent, false);
+            SetAnchors(row.AddComponent<RectTransform>(), 0.05f, minY, 0.95f, maxY, Vector2.zero, Vector2.zero);
+
+            var lbl = CreateText(row.transform, "Label", labelText, font, 12, FontStyles.Bold, new Color(0.75f, 0.84f, 0.92f), TextAlignmentOptions.Left);
+            SetAnchors(lbl.rectTransform, 0f, 0f, 0.45f, 1f, Vector2.zero, Vector2.zero);
+
+            var btnDown = CreateButton(row.transform, downName, "-", roundSprite, font, 16, new Color(0.22f, 0.28f, 0.36f, 0.95f), Color.white);
+            SetAnchors(btnDown.GetComponent<RectTransform>(), 0.48f, 0.05f, 0.62f, 0.95f, Vector2.zero, Vector2.zero);
+            UnityEventTools.AddFloatPersistentListener(btnDown.onClick, downAction, downDelta);
+
+            var val = CreateText(row.transform, "Value", valueText, font, 12, FontStyles.Bold, Color.white, TextAlignmentOptions.Center);
+            SetAnchors(val.rectTransform, 0.62f, 0f, 0.86f, 1f, Vector2.zero, Vector2.zero);
+
+            var btnUp = CreateButton(row.transform, upName, "+", roundSprite, font, 16, new Color(0.22f, 0.28f, 0.36f, 0.95f), Color.white);
+            SetAnchors(btnUp.GetComponent<RectTransform>(), 0.86f, 0.05f, 1f, 0.95f, Vector2.zero, Vector2.zero);
+            UnityEventTools.AddFloatPersistentListener(btnUp.onClick, upAction, upDelta);
+
+            return val;
         }
 
         private static void EnsureEventSystem()

@@ -29,20 +29,31 @@ namespace VRWeaponSimulator
 
         private readonly List<WeaponSocket> _orderedSockets = new();
         private bool _subscribed;
+        private AssemblyMode _savedAssemblyMode;
+        private bool _hasSavedAssemblyMode;
+        private WeaponGhostVisualController _cachedGhostCtrl;
 
         public bool IsActive => CurrentPhase == TutorialPhase.Disassemble || CurrentPhase == TutorialPhase.Reassemble;
 
         private void OnDisable()
         {
             Unsubscribe();
+            ClearGhostHighlights();
         }
 
         public void BindWeapon(WeaponBase weapon)
         {
             if (weaponBase == weapon) return;
+
+            bool wasActive = IsActive;
             Unsubscribe();
+            ClearGhostHighlights();
+            RestoreSavedAssemblyMode();
+
             weaponBase = weapon;
-            if (IsActive)
+            _cachedGhostCtrl = null;
+
+            if (wasActive && weaponBase != null)
                 StartTutorial();
         }
 
@@ -62,6 +73,12 @@ namespace VRWeaponSimulator
             if (_orderedSockets.Count == 0) return;
 
             Subscribe();
+
+            if (!_hasSavedAssemblyMode)
+            {
+                _savedAssemblyMode = weaponBase.assemblyMode;
+                _hasSavedAssemblyMode = true;
+            }
             weaponBase.assemblyMode = AssemblyMode.RealisticArmorer;
 
             // Start with Disassemble if weapon has parts attached, otherwise Reassemble
@@ -84,10 +101,26 @@ namespace VRWeaponSimulator
         public void StopTutorial()
         {
             Unsubscribe();
+            RestoreSavedAssemblyMode();
             CurrentPhase = TutorialPhase.Inactive;
             CurrentInstruction = string.Empty;
             ClearGhostHighlights();
             onTutorialUpdated?.Invoke();
+        }
+
+        private void RestoreSavedAssemblyMode()
+        {
+            if (_hasSavedAssemblyMode && weaponBase != null)
+                weaponBase.assemblyMode = _savedAssemblyMode;
+            _hasSavedAssemblyMode = false;
+        }
+
+        private WeaponGhostVisualController GetGhostController()
+        {
+            if (weaponBase == null) return null;
+            if (_cachedGhostCtrl == null || _cachedGhostCtrl.weaponBase != weaponBase)
+                _cachedGhostCtrl = weaponBase.GetComponentInChildren<WeaponGhostVisualController>(true);
+            return _cachedGhostCtrl;
         }
 
         private void Subscribe()
@@ -192,24 +225,37 @@ namespace VRWeaponSimulator
                 CurrentInstruction = $"<b>REASSEMBLE ({displayStep}/{_orderedSockets.Count}):</b> Snap <b>{partName}</b> onto the highlighted ghost";
             }
 
-            // Show ONLY the active step's ghost during Reassemble
-            if (CurrentPhase == TutorialPhase.Reassemble)
+            // Coordinate with WeaponGhostVisualController so tutorial highlighting works identically
+            // in Proximity, AlwaysOn, and Disabled modes without being overwritten at 20Hz.
+            WeaponSocket activeHighlight = (CurrentPhase == TutorialPhase.Reassemble && socket != null && !socket.hasSelection)
+                ? socket
+                : null;
+
+            var ghostCtrl = GetGhostController();
+            if (ghostCtrl != null)
+            {
+                ghostCtrl.SetTutorialOverride(activeHighlight);
+            }
+            else
             {
                 for (int i = 0; i < _orderedSockets.Count; i++)
                 {
                     var s = _orderedSockets[i];
                     if (s != null && s.ghostMesh != null)
-                        s.ghostMesh.SetActive(i == CurrentStepIndex && !s.hasSelection);
+                        s.ghostMesh.SetActive(s == activeHighlight);
                 }
-            }
-            else
-            {
-                ClearGhostHighlights();
             }
         }
 
         private void ClearGhostHighlights()
         {
+            var ghostCtrl = GetGhostController();
+            if (ghostCtrl != null)
+            {
+                ghostCtrl.ClearTutorialOverride();
+                return;
+            }
+
             for (int i = 0; i < _orderedSockets.Count; i++)
             {
                 if (_orderedSockets[i] != null && _orderedSockets[i].ghostMesh != null)

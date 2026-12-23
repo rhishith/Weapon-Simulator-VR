@@ -21,6 +21,7 @@ namespace VRWeaponSimulator
 
         private WeaponBase _weaponBase;
         private XRGrabInteractable _weaponGrab;
+        private IXRInteractor _lastHoldingInteractor;
         private bool _wasPrimaryPressed;
         private bool _wasSecondaryPressed;
 
@@ -34,13 +35,27 @@ namespace VRWeaponSimulator
         {
             if (_weaponBase == null || _weaponGrab == null || _weaponGrab.interactorsSelecting.Count == 0)
             {
+                _lastHoldingInteractor = null;
                 _wasPrimaryPressed = false;
                 _wasSecondaryPressed = false;
                 return;
             }
 
             var holdingInteractor = _weaponGrab.interactorsSelecting[0];
-            if (holdingInteractor == null) return;
+            if (holdingInteractor == null)
+            {
+                _lastHoldingInteractor = null;
+                _wasPrimaryPressed = false;
+                _wasSecondaryPressed = false;
+                return;
+            }
+
+            if (holdingInteractor != _lastHoldingInteractor)
+            {
+                _lastHoldingInteractor = holdingInteractor;
+                _wasPrimaryPressed = false;
+                _wasSecondaryPressed = false;
+            }
 
             XRNode node = ResolveHandNode(holdingInteractor);
             InputDevice device = InputDevices.GetDeviceAtXRNode(node);

@@ -37,12 +37,15 @@ namespace VRWeaponSimulator
         private static AudioSource[] _audioPool;
         private static int _poolIndex;
 
+        public static float MasterVolume { get; set; } = 1f;
+
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetStatics()
         {
             _poolRoot = null;
             _audioPool = null;
             _poolIndex = 0;
+            MasterVolume = 1f;
         }
 
         public static AudioClip GetDefaultClip(WeaponSoundType type)
@@ -83,20 +86,41 @@ namespace VRWeaponSimulator
         {
             if (clip == null) return;
 
+            float finalVolume = Mathf.Clamp01(volume * Mathf.Clamp01(MasterVolume));
+            if (finalVolume <= 0.0001f) return;
+
             if (!Application.isPlaying)
             {
-                AudioSource.PlayClipAtPoint(clip, position, volume);
+                AudioSource.PlayClipAtPoint(clip, position, finalVolume);
                 return;
             }
 
-            EnsurePool();
-            var src = _audioPool[_poolIndex];
-            _poolIndex = (_poolIndex + 1) % _audioPool.Length;
-
+            var src = GetAvailableSource();
             if (src == null) return;
             src.transform.position = position;
             src.pitch = Mathf.Clamp(pitch, 0.5f, 1.8f);
-            src.PlayOneShot(clip, Mathf.Clamp01(volume));
+            src.PlayOneShot(clip, finalVolume);
+        }
+
+        private static AudioSource GetAvailableSource()
+        {
+            EnsurePool();
+
+            for (int i = 0; i < _audioPool.Length; i++)
+            {
+                int idx = (_poolIndex + i) % _audioPool.Length;
+                var candidate = _audioPool[idx];
+                if (candidate != null && !candidate.isPlaying)
+                {
+                    _poolIndex = (idx + 1) % _audioPool.Length;
+                    return candidate;
+                }
+            }
+
+            // Fallback to round-robin if every source is actively playing
+            var src = _audioPool[_poolIndex];
+            _poolIndex = (_poolIndex + 1) % _audioPool.Length;
+            return src;
         }
 
         private static void EnsurePool()

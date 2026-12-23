@@ -34,6 +34,10 @@ namespace VRWeaponSimulator
 
         private WeaponSocket[] _cachedSockets;
         private GameObject[] _cachedGhostObjects;
+        private bool _hasTutorialOverride;
+        private WeaponSocket _tutorialActiveSocket;
+
+        public bool HasTutorialOverride => _hasTutorialOverride;
 
         private void Awake()
         {
@@ -67,6 +71,17 @@ namespace VRWeaponSimulator
 
         private void Update()
         {
+            if (_hasTutorialOverride)
+            {
+                _checkTimer += Time.deltaTime;
+                if (_checkTimer >= CheckInterval)
+                {
+                    _checkTimer = 0f;
+                    ApplyTutorialOverride();
+                }
+                return;
+            }
+
             if (!ghostsEnabled || !useProximityFading || showAllGhostsWhenIncomplete || weaponBase == null || weaponBase.isFullyAssembled)
                 return;
 
@@ -75,6 +90,47 @@ namespace VRWeaponSimulator
             _checkTimer = 0f;
 
             UpdateProximityGhosts();
+        }
+
+        /// <summary>
+        /// Overrides normal ghost visibility (Proximity, AlwaysOn, or Disabled) so only activeSocket's
+        /// ghost is shown during guided tutorials without fighting the 20Hz proximity loop.
+        /// Pass null to hide all ghosts (e.g. during Disassemble phase).
+        /// </summary>
+        public void SetTutorialOverride(WeaponSocket activeSocket)
+        {
+            _hasTutorialOverride = true;
+            _tutorialActiveSocket = activeSocket;
+            ApplyTutorialOverride();
+        }
+
+        /// <summary>
+        /// Clears any active tutorial override and restores normal ghost visibility mode.
+        /// </summary>
+        public void ClearTutorialOverride()
+        {
+            _hasTutorialOverride = false;
+            _tutorialActiveSocket = null;
+            RefreshVisibility();
+        }
+
+        private void ApplyTutorialOverride()
+        {
+            if (_cachedSockets == null || _cachedGhostObjects == null)
+                CacheSocketsAndGhosts();
+
+            if (_cachedSockets == null || _cachedGhostObjects == null) return;
+
+            for (int i = 0; i < _cachedSockets.Length; i++)
+            {
+                var socket = _cachedSockets[i];
+                var ghostObj = _cachedGhostObjects[i];
+                if (socket == null || ghostObj == null) continue;
+
+                bool shouldShow = _tutorialActiveSocket != null && socket == _tutorialActiveSocket && !socket.hasSelection;
+                if (ghostObj.activeSelf != shouldShow)
+                    ghostObj.SetActive(shouldShow);
+            }
         }
 
         public void CacheSocketsAndGhosts()
@@ -201,6 +257,12 @@ namespace VRWeaponSimulator
 
         private void OnFullyAssembled()
         {
+            if (_hasTutorialOverride)
+            {
+                ApplyTutorialOverride();
+                return;
+            }
+
             // Keep controller GameObject active so it remains subscribed to onWeaponIncomplete.
             // Hide child ghost meshes instead of deactivating this GameObject.
             SetAllGhostsActive(false);
@@ -208,6 +270,12 @@ namespace VRWeaponSimulator
 
         private void OnIncomplete()
         {
+            if (_hasTutorialOverride)
+            {
+                ApplyTutorialOverride();
+                return;
+            }
+
             if (!ghostsEnabled)
             {
                 SetAllGhostsActive(false);
@@ -244,6 +312,12 @@ namespace VRWeaponSimulator
 
         public void RefreshVisibility()
         {
+            if (_hasTutorialOverride)
+            {
+                ApplyTutorialOverride();
+                return;
+            }
+
             if (weaponBase == null) return;
 
             if (!ghostsEnabled || weaponBase.isFullyAssembled)

@@ -64,6 +64,8 @@ namespace VRWeaponSimulator
         private void Awake()
         {
             _grab = GetComponent<XRGrabInteractable>();
+            if (_grab != null)
+                _grab.selectMode = InteractableSelectMode.Multiple;
 
             if (weaponBase == null)
                 weaponBase = GetComponentInParent<WeaponBase>();
@@ -105,6 +107,12 @@ namespace VRWeaponSimulator
             if (args.interactorObject is not XRSocketInteractor)
             {
                 _lastHandInteractor = args.interactorObject;
+
+                // Clear latched chamber threshold if re-grabbed mid-return below threshold
+                if (!isLockedBack && _currentRackDistance < maxRackDistance * chamberThreshold)
+                {
+                    _wasChamberThresholdReached = false;
+                }
             }
         }
 
@@ -128,6 +136,8 @@ namespace VRWeaponSimulator
             if (!IsAttachedToSocket)
             {
                 _currentRackDistance = 0f;
+                _wasChamberThresholdReached = false;
+                isLockedBack = false;
                 return;
             }
 
@@ -166,9 +176,9 @@ namespace VRWeaponSimulator
                     onSlideRackedBack?.Invoke();
 
                     if (rackBackSound != null)
-                        AudioSource.PlayClipAtPoint(rackBackSound, transform.position);
+                        WeaponSoundManager.PlayAtPoint(rackBackSound, transform.position, 0.75f);
                     else
-                        WeaponSoundManager.PlayAtPoint(WeaponSoundManager.RackBackClip, transform.position, 0.75f);
+                        WeaponSoundManager.PlayFromProfile(weaponBase != null ? weaponBase.audioProfile : null, WeaponSoundType.RackBack, transform.position, 0.75f);
 
                     if (enableHaptics && handInteractor != null)
                         WeaponHaptics.SendImpulse(handInteractor, rackBackHaptic, 0.08f);
@@ -201,9 +211,9 @@ namespace VRWeaponSimulator
                             onSlideReturnedForward?.Invoke();
 
                             if (returnSound != null)
-                                AudioSource.PlayClipAtPoint(returnSound, transform.position);
+                                WeaponSoundManager.PlayAtPoint(returnSound, transform.position, 0.85f);
                             else
-                                WeaponSoundManager.PlayAtPoint(WeaponSoundManager.RackForwardClip, transform.position, 0.85f);
+                                WeaponSoundManager.PlayFromProfile(weaponBase != null ? weaponBase.audioProfile : null, WeaponSoundType.RackForward, transform.position, 0.85f);
 
                             if (enableHaptics && _lastHandInteractor != null)
                                 WeaponHaptics.SendImpulse(_lastHandInteractor, returnHaptic, 0.06f);
@@ -220,6 +230,21 @@ namespace VRWeaponSimulator
             }
 
             // Apply position to transform relative to socket
+            ApplySlideTransform(worldAxis);
+        }
+
+        private void LateUpdate()
+        {
+            if (socket == null || !IsAttachedToSocket || localRackAxis.sqrMagnitude < 1e-6f)
+                return;
+
+            // Re-apply racked pose after XRGrabInteractable/XRSocketGrabTransformer processing
+            Vector3 worldAxis = socket.transform.TransformDirection(localRackAxis.normalized);
+            ApplySlideTransform(worldAxis);
+        }
+
+        private void ApplySlideTransform(Vector3 worldAxis)
+        {
             Vector3 worldRackOffset = worldAxis * _currentRackDistance;
             transform.position = socket.transform.position + worldRackOffset;
             transform.rotation = socket.transform.rotation;
@@ -234,6 +259,7 @@ namespace VRWeaponSimulator
             isLockedBack = true;
             _currentRackDistance = maxRackDistance;
             onBoltLockedBack?.Invoke();
+            WeaponSoundManager.PlayFromProfile(weaponBase != null ? weaponBase.audioProfile : null, WeaponSoundType.BoltLock, transform.position, 0.75f);
             Debug.Log($"[WeaponSlide] Bolt locked open on {weaponBase?.weaponName}");
         }
 
@@ -246,6 +272,7 @@ namespace VRWeaponSimulator
             isLockedBack = false;
             _wasChamberThresholdReached = true;
             onBoltReleased?.Invoke();
+            WeaponSoundManager.PlayFromProfile(weaponBase != null ? weaponBase.audioProfile : null, WeaponSoundType.BoltRelease, transform.position, 0.85f);
 
             if (enableHaptics && weaponBase != null)
             {

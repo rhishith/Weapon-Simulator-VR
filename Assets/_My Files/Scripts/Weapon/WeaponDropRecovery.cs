@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.XR.Interaction.Toolkit.Interactors;
 
 namespace VRWeaponSimulator
 {
@@ -26,6 +27,18 @@ namespace VRWeaponSimulator
             var part = other.GetComponentInParent<WeaponPart>();
             if (part == null) return;
 
+            // Never rip a part out of the player's hand or detach a part currently snapped onto a weapon socket
+            if (part.GrabInteractable != null && part.GrabInteractable.isSelected)
+            {
+                var selecting = part.GrabInteractable.interactorsSelecting;
+                for (int i = 0; i < selecting.Count; i++)
+                {
+                    if (selecting[i] is not XRSocketInteractor)
+                        return;
+                }
+                return;
+            }
+
             Vector3 targetPos;
             Quaternion targetRot = Quaternion.identity;
 
@@ -46,13 +59,18 @@ namespace VRWeaponSimulator
 
             if (part.TryGetComponent<Rigidbody>(out var rb))
             {
-                rb.linearVelocity = Vector3.zero;
-                rb.angularVelocity = Vector3.zero;
+                if (!rb.isKinematic)
+                {
+                    rb.linearVelocity = Vector3.zero;
+                    rb.angularVelocity = Vector3.zero;
+                }
                 rb.isKinematic = part.hasTraySlot;
             }
 
             part.transform.SetPositionAndRotation(targetPos, targetRot);
-            WeaponSoundManager.PlayAtPoint(WeaponSoundManager.GrabClip, targetPos, 0.35f);
+
+            var weaponBase = part.GetComponentInParent<WeaponBase>();
+            WeaponSoundManager.PlayFromProfile(weaponBase != null ? weaponBase.audioProfile : null, WeaponSoundType.Grab, targetPos, 0.35f);
         }
     }
 }

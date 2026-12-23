@@ -21,7 +21,7 @@ namespace VRWeaponSimulator.UI
     {
         [Header("Target Weapon")]
         public WeaponBase targetWeapon;
-        public Vector3 weaponSpawnPosition = new Vector3(0.0f, 1.16f, 0.80f);
+        public Vector3 weaponSpawnPosition = new Vector3(-0.10f, 1.32f, 0.80f);
         public Vector3 weaponSpawnEulerAngles = new Vector3(0f, 90f, 0f);
 
         [Header("Weapon Catalog")]
@@ -32,6 +32,9 @@ namespace VRWeaponSimulator.UI
         [Header("Workbench Systems")]
         public WeaponPartsTray partsTray;
         public WeaponTutorialController tutorialController;
+        public ArmorerChallengeController challengeController;
+        public ComfortSettingsPanel comfortSettings;
+        public GameObject comfortPanel;
 
         [Header("Header UI")]
         public TMP_Text weaponNameText;
@@ -53,6 +56,8 @@ namespace VRWeaponSimulator.UI
         public TMP_Text ghostButtonText;
         public TMP_Text explodedButtonText;
         public TMP_Text tutorialButtonText;
+        public TMP_Text challengeButtonText;
+        public TMP_Text comfortButtonText;
 
         [Header("Weapon Tab Buttons")]
         public List<Button> weaponTabButtons = new List<Button>();
@@ -89,6 +94,35 @@ namespace VRWeaponSimulator.UI
                 tutorialController.onTutorialUpdated.AddListener(OnTutorialUpdated);
             }
 
+            if (challengeController == null)
+                challengeController = GetComponent<ArmorerChallengeController>();
+
+            if (challengeController != null)
+            {
+                challengeController.BindWeapon(targetWeapon);
+                challengeController.onChallengeUpdated.RemoveListener(OnChallengeUpdated);
+                challengeController.onChallengeUpdated.AddListener(OnChallengeUpdated);
+                challengeController.onChallengeCompleted.RemoveListener(OnChallengeCompleted);
+                challengeController.onChallengeCompleted.AddListener(OnChallengeCompleted);
+            }
+
+            if (comfortSettings == null)
+                comfortSettings = GetComponent<ComfortSettingsPanel>();
+
+            if (comfortSettings != null)
+            {
+                comfortSettings.onMasterVolumeChanged.RemoveListener(ApplyMasterVolume);
+                comfortSettings.onMasterVolumeChanged.AddListener(ApplyMasterVolume);
+                comfortSettings.onHapticsScaleChanged.RemoveListener(ApplyHapticsScale);
+                comfortSettings.onHapticsScaleChanged.AddListener(ApplyHapticsScale);
+
+                ApplyMasterVolume(comfortSettings.MasterVolume);
+                ApplyHapticsScale(comfortSettings.HapticsScale);
+            }
+
+            if (comfortPanel != null)
+                comfortPanel.SetActive(false);
+
             SyncCurrentWeaponIndex();
             EnsureButtonBindings();
             RegisterWeaponEvents();
@@ -96,6 +130,36 @@ namespace VRWeaponSimulator.UI
             UpdateDisplay();
             UpdateWeaponTabsVisual();
             UpdateTelemetryDisplay();
+        }
+
+        private void OnDestroy()
+        {
+            UnregisterWeaponEvents();
+
+            if (tutorialController != null)
+                tutorialController.onTutorialUpdated.RemoveListener(OnTutorialUpdated);
+
+            if (challengeController != null)
+            {
+                challengeController.onChallengeUpdated.RemoveListener(OnChallengeUpdated);
+                challengeController.onChallengeCompleted.RemoveListener(OnChallengeCompleted);
+            }
+
+            if (comfortSettings != null)
+            {
+                comfortSettings.onMasterVolumeChanged.RemoveListener(ApplyMasterVolume);
+                comfortSettings.onHapticsScaleChanged.RemoveListener(ApplyHapticsScale);
+            }
+        }
+
+        private void ApplyMasterVolume(float volume)
+        {
+            WeaponSoundManager.MasterVolume = Mathf.Clamp01(volume);
+        }
+
+        private void ApplyHapticsScale(float scale)
+        {
+            WeaponHaptics.GlobalScale = Mathf.Clamp01(scale);
         }
 
         private void SyncCurrentWeaponIndex()
@@ -142,6 +206,8 @@ namespace VRWeaponSimulator.UI
             BindActionButtonByName("Btn_ToggleGhosts", CycleGhostMode);
             BindActionButtonByName("Btn_ExplodedView", ToggleExplodedView);
             BindActionButtonByName("Btn_Tutorial", ToggleTutorial);
+            BindActionButtonByName("Btn_Challenge", ToggleChallenge);
+            BindActionButtonByName("Btn_Comfort", ToggleComfortPanel);
         }
 
         private Button BindActionButtonByName(string objectName, UnityEngine.Events.UnityAction action)
@@ -180,12 +246,16 @@ namespace VRWeaponSimulator.UI
             targetWeapon.onWeaponChambered.RemoveListener(UpdateDisplay);
             targetWeapon.onMagazineEjected.RemoveListener(UpdateDisplay);
             targetWeapon.onBlockedAttempt.RemoveListener(OnBlockedAttempt);
+            targetWeapon.onPartAttached.RemoveListener(OnPartMembershipChanged);
+            targetWeapon.onPartDetached.RemoveListener(OnPartMembershipChanged);
 
             targetWeapon.onWeaponFullyAssembled.AddListener(UpdateDisplay);
             targetWeapon.onWeaponIncomplete.AddListener(UpdateDisplay);
             targetWeapon.onWeaponChambered.AddListener(UpdateDisplay);
             targetWeapon.onMagazineEjected.AddListener(UpdateDisplay);
             targetWeapon.onBlockedAttempt.AddListener(OnBlockedAttempt);
+            targetWeapon.onPartAttached.AddListener(OnPartMembershipChanged);
+            targetWeapon.onPartDetached.AddListener(OnPartMembershipChanged);
         }
 
         private void UnregisterWeaponEvents()
@@ -197,6 +267,28 @@ namespace VRWeaponSimulator.UI
             targetWeapon.onWeaponChambered.RemoveListener(UpdateDisplay);
             targetWeapon.onMagazineEjected.RemoveListener(UpdateDisplay);
             targetWeapon.onBlockedAttempt.RemoveListener(OnBlockedAttempt);
+            targetWeapon.onPartAttached.RemoveListener(OnPartMembershipChanged);
+            targetWeapon.onPartDetached.RemoveListener(OnPartMembershipChanged);
+        }
+
+        private void OnPartMembershipChanged(WeaponPart _)
+        {
+            UpdateDisplay();
+            if (_currentlyInspectedPart == null)
+                UpdateTelemetryDisplay();
+        }
+
+        private void OnChallengeUpdated()
+        {
+            UpdateDisplay();
+            if (string.IsNullOrEmpty(_blockedAlertText) && _currentlyInspectedPart == null)
+                UpdateTelemetryDisplay();
+        }
+
+        private void OnChallengeCompleted()
+        {
+            UpdateDisplay();
+            UpdateTelemetryDisplay();
         }
 
         private void OnBlockedAttempt(WeaponSocket socket, string missingNames)
@@ -360,6 +452,18 @@ namespace VRWeaponSimulator.UI
                 tutorialButtonText.text = active ? "TUTORIAL: ON" : "GUIDED TUTORIAL";
             }
 
+            if (challengeButtonText != null)
+            {
+                bool running = challengeController != null && challengeController.IsRunning;
+                challengeButtonText.text = running ? "STOP CHALLENGE" : "CHALLENGE MODE";
+            }
+
+            if (comfortButtonText != null)
+            {
+                bool open = comfortPanel != null && comfortPanel.activeSelf;
+                comfortButtonText.text = open ? "CLOSE COMFORT" : "COMFORT / AUDIO";
+            }
+
             if (_ejectMagButton != null)
             {
                 _ejectMagButton.interactable = targetWeapon.magazineSocket != null;
@@ -396,6 +500,39 @@ namespace VRWeaponSimulator.UI
 
             if (_currentlyInspectedPart == null)
             {
+                if (challengeController != null && (challengeController.IsRunning || challengeController.Phase == ChallengePhase.Complete))
+                {
+                    bool isComplete = challengeController.Phase == ChallengePhase.Complete;
+                    telemetryTitleText.text = isComplete ? "CHALLENGE COMPLETE" : "TIMED ARMORER CHALLENGE";
+                    if (telemetryTypeBadgeText != null)
+                        telemetryTypeBadgeText.text = $"[ {challengeController.Phase.ToString().ToUpper()} ]";
+                    if (telemetryWeightText != null)
+                        telemetryWeightText.text = $"Rank: <b>{challengeController.CurrentRank}</b>  |  Mistakes: <b>{challengeController.Mistakes}</b>";
+                    if (telemetryStatusText != null)
+                    {
+                        string timeStr = ArmorerChallengeController.FormatTime(challengeController.ElapsedSeconds);
+                        string bestStr = challengeController.HasBestRecord ? ArmorerChallengeController.FormatTime(challengeController.BestTimeSeconds) : "--:--.--";
+                        telemetryStatusText.text = $"Time: <color=#00E5FF><b>{timeStr}</b></color>  (Best: {bestStr})";
+                    }
+                    if (telemetryDescriptionText != null)
+                    {
+                        if (isComplete)
+                        {
+                            string bestTag = challengeController.LastRunWasNewBest ? "<color=#20D98C>NEW PERSONAL BEST!</color>\n" : string.Empty;
+                            telemetryDescriptionText.text = $"{bestTag}Completed in {ArmorerChallengeController.FormatTime(challengeController.ElapsedSeconds)} (Par: {ArmorerChallengeController.FormatTime(challengeController.ParTimeSeconds)}) with {challengeController.Mistakes} mistake(s).";
+                        }
+                        else if (challengeController.Phase == ChallengePhase.Disassemble)
+                        {
+                            telemetryDescriptionText.text = "Strip all components off the weapon frame as fast as possible to enter the reassembly phase.";
+                        }
+                        else
+                        {
+                            telemetryDescriptionText.text = "Reassemble every component in valid Realistic Armorer order. Out-of-order attempts count as mistakes.";
+                        }
+                    }
+                    return;
+                }
+
                 if (tutorialController != null && (tutorialController.IsActive || tutorialController.CurrentPhase == TutorialPhase.Complete))
                 {
                     telemetryTitleText.text = tutorialController.CurrentPhase == TutorialPhase.Complete ? "TRAINING COMPLETE" : "GUIDED ARMORER TUTORIAL";
@@ -519,12 +656,28 @@ namespace VRWeaponSimulator.UI
             // Destroy current weapon on table safely
             if (targetWeapon != null)
             {
+                var exploded = targetWeapon.GetComponent<WeaponExplodedView>();
+                if (exploded != null && exploded.IsExploded)
+                    exploded.CancelExplodedView(false);
+
                 Destroy(targetWeapon.gameObject);
                 targetWeapon = null;
             }
 
+            Vector3 spawnPos = weaponSpawnPosition;
+            Vector3 spawnEuler = weaponSpawnEulerAngles;
+            if (weaponCatalog != null)
+            {
+                var entry = weaponCatalog.FindByPrefabName(prefab.name);
+                if (entry != null)
+                {
+                    spawnPos = entry.spawnPosition;
+                    spawnEuler = entry.spawnEulerAngles;
+                }
+            }
+
             // Spawn new weapon
-            GameObject newInstance = Instantiate(prefab, weaponSpawnPosition, Quaternion.Euler(weaponSpawnEulerAngles));
+            GameObject newInstance = Instantiate(prefab, spawnPos, Quaternion.Euler(spawnEuler));
             newInstance.name = prefab.name;
 
             targetWeapon = newInstance.GetComponent<WeaponBase>();
@@ -534,6 +687,9 @@ namespace VRWeaponSimulator.UI
             if (tutorialController != null)
                 tutorialController.BindWeapon(targetWeapon);
 
+            if (challengeController != null)
+                challengeController.BindWeapon(targetWeapon);
+
             RegisterWeaponEvents();
             ApplyGhostMode();
             UpdateDisplay();
@@ -542,7 +698,7 @@ namespace VRWeaponSimulator.UI
 
             StartCoroutine(AssembleOnSpawnRoutine());
 
-            WeaponSoundManager.PlayAtPoint(WeaponSoundManager.SnapClip, weaponSpawnPosition, 0.9f);
+            WeaponSoundManager.PlayFromProfile(targetWeapon.audioProfile, WeaponSoundType.Snap, spawnPos, 0.9f);
             Debug.Log($"[WorkbenchHUD] Switched to weapon: {prefab.name}");
         }
 
@@ -589,7 +745,7 @@ namespace VRWeaponSimulator.UI
 
             var exploded = targetWeapon.GetComponent<WeaponExplodedView>();
             if (exploded != null && exploded.IsExploded)
-                exploded.SetExploded(false);
+                exploded.CancelExplodedView(false);
 
             Transform socketsRoot = targetWeapon.transform.Find("Sockets");
             if (socketsRoot == null) return;
@@ -624,7 +780,7 @@ namespace VRWeaponSimulator.UI
 
             var exploded = targetWeapon.GetComponent<WeaponExplodedView>();
             if (exploded != null && exploded.IsExploded)
-                exploded.SetExploded(false);
+                exploded.CancelExplodedView(false);
 
             if (partsTray != null)
                 partsTray.ClearTraySlots(targetWeapon);
@@ -633,7 +789,16 @@ namespace VRWeaponSimulator.UI
             if (socketsRoot == null) return;
 
             var sockets = socketsRoot.GetComponentsInChildren<WeaponSocket>(true);
+            for (int i = 0; i < sockets.Length; i++)
+            {
+                if (sockets[i] == null) continue;
+                sockets[i].ResetRecycleCooldown();
+                if (sockets[i].IsInteractionSuspended)
+                    sockets[i].SetInteractionSuspended(false);
+            }
+
             // Multi-pass loop satisfies requiredSockets dependencies in RealisticArmorer mode
+            int totalAttachedCount = 0;
             bool attachedAny = true;
             int safetyPasses = sockets.Length + 1;
             while (attachedAny && safetyPasses-- > 0)
@@ -651,13 +816,17 @@ namespace VRWeaponSimulator.UI
 
                     socket.interactionManager.SelectEnter(interactor, interactable);
                     if (socket.hasSelection)
+                    {
                         attachedAny = true;
+                        totalAttachedCount++;
+                    }
                 }
             }
 
             UpdateDisplay();
-            WeaponSoundManager.PlayAtPoint(WeaponSoundManager.SnapClip, transform.position, 1.0f);
-            Debug.Log($"[WorkbenchHUD] Fully assembled {targetWeapon.weaponName}");
+            if (totalAttachedCount > 0)
+                WeaponSoundManager.PlayFromProfile(targetWeapon.audioProfile, WeaponSoundType.Snap, transform.position, 1.0f);
+            Debug.Log($"[WorkbenchHUD] Assembled {totalAttachedCount} part(s) on {targetWeapon.weaponName}");
         }
 
         public void EjectMagazine()
@@ -698,7 +867,7 @@ namespace VRWeaponSimulator.UI
                 : AssemblyMode.RealisticArmorer;
 
             UpdateDisplay();
-            WeaponSoundManager.PlayAtPoint(WeaponSoundManager.SnapClip, transform.position, 0.7f);
+            WeaponSoundManager.PlayFromProfile(targetWeapon.audioProfile, WeaponSoundType.Snap, transform.position, 0.7f);
             Debug.Log($"[WorkbenchHUD] Switched mode to: {targetWeapon.assemblyMode}");
         }
 
@@ -729,7 +898,10 @@ namespace VRWeaponSimulator.UI
 
             var exploded = targetWeapon.GetComponent<WeaponExplodedView>();
             if (exploded != null && exploded.IsExploded)
-                exploded.SetExploded(false);
+                exploded.CancelExplodedView(false);
+
+            if (challengeController != null && challengeController.IsRunning)
+                challengeController.StopChallenge();
 
             tutorialController.BindWeapon(targetWeapon);
             tutorialController.ToggleTutorial();
@@ -737,12 +909,80 @@ namespace VRWeaponSimulator.UI
             UpdateTelemetryDisplay();
         }
 
+        public void ToggleChallenge()
+        {
+            if (targetWeapon == null) return;
+
+            if (challengeController == null)
+            {
+                challengeController = GetComponent<ArmorerChallengeController>();
+                if (challengeController == null)
+                    challengeController = gameObject.AddComponent<ArmorerChallengeController>();
+                challengeController.onChallengeUpdated.RemoveListener(OnChallengeUpdated);
+                challengeController.onChallengeUpdated.AddListener(OnChallengeUpdated);
+                challengeController.onChallengeCompleted.RemoveListener(OnChallengeCompleted);
+                challengeController.onChallengeCompleted.AddListener(OnChallengeCompleted);
+            }
+
+            var exploded = targetWeapon.GetComponent<WeaponExplodedView>();
+            if (exploded != null && exploded.IsExploded)
+                exploded.CancelExplodedView(false);
+
+            if (tutorialController != null && tutorialController.IsActive)
+                tutorialController.StopTutorial();
+
+            challengeController.BindWeapon(targetWeapon);
+            challengeController.ToggleChallenge();
+            UpdateDisplay();
+            UpdateTelemetryDisplay();
+        }
+
+        public void ToggleComfortPanel()
+        {
+            if (comfortPanel != null)
+            {
+                comfortPanel.SetActive(!comfortPanel.activeSelf);
+                UpdateDisplay();
+            }
+            WeaponSoundManager.PlayFromProfile(targetWeapon != null ? targetWeapon.audioProfile : null, WeaponSoundType.Snap, transform.position, 0.55f);
+        }
+
+        public void AdjustMasterVolume(float delta)
+        {
+            if (comfortSettings == null) return;
+            comfortSettings.SetMasterVolume(comfortSettings.MasterVolume + delta);
+        }
+
+        public void AdjustHapticsScale(float delta)
+        {
+            if (comfortSettings == null) return;
+            comfortSettings.SetHapticsScale(comfortSettings.HapticsScale + delta);
+        }
+
+        public void ToggleSnapTurn()
+        {
+            if (comfortSettings == null) return;
+            comfortSettings.ToggleSnapTurn();
+        }
+
+        public void AdjustHeightOffset(float delta)
+        {
+            if (comfortSettings == null) return;
+            comfortSettings.AdjustHeightOffset(delta);
+        }
+
+        public void ResetComfortDefaults()
+        {
+            if (comfortSettings == null) return;
+            comfortSettings.ResetDefaults();
+        }
+
         public void CycleGhostMode()
         {
             _currentGhostMode = (GhostDisplayMode)(((int)_currentGhostMode + 1) % 3);
             ApplyGhostMode();
             UpdateDisplay();
-            WeaponSoundManager.PlayAtPoint(WeaponSoundManager.SnapClip, transform.position, 0.7f);
+            WeaponSoundManager.PlayFromProfile(targetWeapon != null ? targetWeapon.audioProfile : null, WeaponSoundType.Snap, transform.position, 0.7f);
         }
 
         private void ApplyGhostMode()

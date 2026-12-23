@@ -1,12 +1,13 @@
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.XR.Interaction.Toolkit;
+using UnityEngine.XR.Interaction.Toolkit.Filtering;
 using UnityEngine.XR.Interaction.Toolkit.Interactables;
 using UnityEngine.XR.Interaction.Toolkit.Interactors;
 
 namespace VRWeaponSimulator
 {
-    public class WeaponSocket : XRSocketInteractor
+    public class WeaponSocket : XRSocketInteractor, IXRSelectFilter
     {
         [Header("Weapon")]
         public WeaponBase weaponBase;
@@ -34,23 +35,56 @@ namespace VRWeaponSimulator
         public AudioClip ejectSound;
         public AudioClip snapSound;
 
-        private InteractionLayerMask _savedMagLayers = ~0;
+        private XRGrabInteractable _lockedMagGrab;
         private bool _hasInitialized = false;
         private bool _interactionSuspended = false;
+        private bool _isSlideSocket = false;
+        private float _lastDetachTime = -100f;
+        private WeaponPart _lastDetachedPart;
         private MaterialPropertyBlock _ghostMpb;
         private Renderer[] _ghostRenderers;
         private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
         private static readonly int ColorId = Shader.PropertyToID("_Color");
 
+        private const float DefaultRecycleDelay = 0.75f;
         private const string PartsRootName = "Parts";
         private const string GhostRootName = "Ghost Visuals";
 
         public bool IsInteractionSuspended => _interactionSuspended;
+        public bool canProcess => isActiveAndEnabled;
+
+        public bool Process(IXRSelectInteractor interactor, IXRSelectInteractable interactable)
+        {
+            // Block player hands from pulling a locked magazine directly out of its socket
+            // without touching interactionLayers (which would break socket selection in XRI 3.7+).
+            if (isMagazineSocket
+                && lockMagazineWhenAttached
+                && hasSelection
+                && ReferenceEquals(interactable, firstInteractableSelected)
+                && interactor is not XRSocketInteractor)
+            {
+                return false;
+            }
+
+            return true;
+        }
+
+        private float EffectiveRecycleDelay => recycleDelayTime > 0f ? recycleDelayTime : DefaultRecycleDelay;
 
         public void SetInteractionSuspended(bool suspended)
         {
             _interactionSuspended = suspended;
             socketActive = !suspended;
+        }
+
+        /// <summary>
+        /// Clears the post-detach re-snap cooldown so explicit assembly commands
+        /// (e.g. AssembleAllParts or ExplodedView collapse) can re-attach immediately.
+        /// </summary>
+        public void ResetRecycleCooldown()
+        {
+            _lastDetachedPart = null;
+            _lastDetachTime = -100f;
         }
 
         protected override void Awake()
@@ -70,6 +104,8 @@ namespace VRWeaponSimulator
 
             AutoResolvePart();
             AutoResolveGhost();
+
+            _isSlideSocket = expectedPart != null && expectedPart.GetComponent<WeaponSlide>() != null;
 
             // Detect if this is a magazine socket
             if (name.Contains("Mag") || (expectedPart != null && expectedPart.data != null && expectedPart.data.type == PartType.Magazine))
@@ -133,15 +169,53 @@ namespace VRWeaponSimulator
             selectExited.AddListener(OnPartDetached);
             hoverEntered.AddListener(OnHoverEnterHaptics);
             hoverExited.AddListener(OnHoverExitClearTint);
+
+            if (isMagazineSocket && lockMagazineWhenAttached && hasSelection && firstInteractableSelected != null)
+            {
+                if (firstInteractableSelected.transform.TryGetComponent<XRGrabInteractable>(out var magGrab))
+                    AttachMagLockFilter(magGrab);
+            }
         }
 
         protected override void OnDisable()
         {
+            DetachMagLockFilter(_lockedMagGrab);
             base.OnDisable();
             selectEntered.RemoveListener(OnPartAttached);
             selectExited.RemoveListener(OnPartDetached);
             hoverEntered.RemoveListener(OnHoverEnterHaptics);
             hoverExited.RemoveListener(OnHoverExitClearTint);
+        }
+
+        private void AttachMagLockFilter(XRGrabInteractable magGrab)
+        {
+            if (magGrab == null) return;
+            if (_lockedMagGrab != null && _lockedMagGrab != magGrab)
+                DetachMagLockFilter(_lockedMagGrab);
+
+            if (!ContainsFilter(magGrab.selectFilters, this))
+                magGrab.selectFilters.Add(this);
+
+            _lockedMagGrab = magGrab;
+        }
+
+        private void DetachMagLockFilter(XRGrabInteractable magGrab)
+        {
+            if (magGrab != null)
+                magGrab.selectFilters.Remove(this);
+
+            if (magGrab == _lockedMagGrab)
+                _lockedMagGrab = null;
+        }
+
+        private static bool ContainsFilter(IXRFilterList<IXRSelectFilter> list, IXRSelectFilter target)
+        {
+            for (int i = 0; i < list.count; i++)
+            {
+                if (ReferenceEquals(list.GetAt(i), target))
+                    return true;
+            }
+            return false;
         }
 
         private void OnHoverExitClearTint(HoverExitEventArgs args)
@@ -152,11 +226,27 @@ namespace VRWeaponSimulator
         public override bool CanSelect(IXRSelectInteractable interactable)
         {
             if (_interactionSuspended) return false;
-            if (!base.CanSelect(interactable)) return false;
             if (expectedPart == null) return false;
 
             var part = interactable.transform.GetComponent<WeaponPart>();
             if (part == null || part != expectedPart) return false;
+
+            // XRSocketInteractor.CanSelect requires interactorsSelecting.Count == 1, which drops
+            // a WeaponSlide from its socket as soon as a player hand grabs it to rack it.
+            if (_isSlideSocket
+                && isActiveAndEnabled
+                && socketActive
+                && IsSelecting(interactable)
+                && interactable.interactorsSelecting.Count <= 2)
+            {
+                return true;
+            }
+
+            if (!base.CanSelect(interactable)) return false;
+
+            // XRI's recycleDelayTime only gates CanHover, not CanSelect; enforce post-detach cooldown here
+            if (part == _lastDetachedPart && Time.time - _lastDetachTime < EffectiveRecycleDelay)
+                return false;
 
             // Dependency check (enforced only in RealisticArmorer mode)
             if (weaponBase != null && weaponBase.assemblyMode == AssemblyMode.RealisticArmorer)
@@ -296,23 +386,29 @@ namespace VRWeaponSimulator
                 WeaponHaptics.SendImpulseToHolders(grab, snapHapticAmplitude, snapHapticDuration);
             }
 
-            // If it's a locked magazine, lock grabbing so it requires release button to eject
+            // If it's a locked magazine, attach this socket as a select filter so hands cannot grab it
+            // directly while the socket itself remains selected cleanly.
             if (isMagazineSocket && lockMagazineWhenAttached && part != null)
             {
                 if (part.TryGetComponent<XRGrabInteractable>(out var magGrab))
-                {
-                    _savedMagLayers = magGrab.interactionLayers;
-                    magGrab.interactionLayers = 0;
-                }
+                    AttachMagLockFilter(magGrab);
             }
         }
 
         private void OnPartDetached(SelectExitEventArgs args)
         {
-            var part = args.interactableObject.transform.GetComponent<WeaponPart>();
+            var part = args.interactableObject != null
+                ? args.interactableObject.transform.GetComponent<WeaponPart>()
+                : null;
 
-            if (part != null && weaponBase != null)
-                weaponBase.UnregisterPart(part);
+            if (part != null)
+            {
+                _lastDetachedPart = part;
+                _lastDetachTime = Time.time;
+
+                if (weaponBase != null)
+                    weaponBase.UnregisterPart(part);
+            }
 
             // Restore dynamic physics on detach
             if (part != null && part.TryGetComponent<Rigidbody>(out var partRb))
@@ -323,14 +419,11 @@ namespace VRWeaponSimulator
             if (ghostMesh != null)
                 ghostMesh.SetActive(true);
 
-            // Re-enable grab if it was locked
+            // Remove magazine lock filter so the player can grab the detached magazine
             if (part != null && part.TryGetComponent<XRGrabInteractable>(out var grab))
-            {
-                if (grab.interactionLayers.value == 0)
-                {
-                    grab.interactionLayers = _savedMagLayers.value != 0 ? _savedMagLayers : (InteractionLayerMask)~0;
-                }
-            }
+                DetachMagLockFilter(grab);
+            else if (_lockedMagGrab != null)
+                DetachMagLockFilter(_lockedMagGrab);
 
             if (enableHaptics && args.interactorObject != null)
             {
@@ -348,20 +441,30 @@ namespace VRWeaponSimulator
             var selected = interactablesSelected[0];
             if (selected == null) return;
 
-            // Re-enable grab on interactable
-            if (selected.transform.TryGetComponent<XRGrabInteractable>(out var grab))
+            // Record detach cooldown BEFORE SelectExit so XRI cannot immediately re-snap the ejected magazine
+            var part = selected.transform.GetComponent<WeaponPart>();
+            if (part != null)
             {
-                grab.interactionLayers = _savedMagLayers.value != 0 ? _savedMagLayers : (InteractionLayerMask)~0;
+                _lastDetachedPart = part;
+                _lastDetachTime = Time.time;
             }
 
+            // Remove magazine lock filter before exiting
+            if (selected.transform.TryGetComponent<XRGrabInteractable>(out var grab))
+                DetachMagLockFilter(grab);
+            else if (_lockedMagGrab != null)
+                DetachMagLockFilter(_lockedMagGrab);
+
             // Drop from socket
-            interactionManager.SelectExit(this, selected);
+            if (interactionManager != null)
+                interactionManager.SelectExit(this, selected);
 
             // Downward ejection impulse
             if (selected.transform.TryGetComponent<Rigidbody>(out var rb))
             {
                 rb.isKinematic = false;
-                rb.linearVelocity = -transform.up * ejectDownwardForce;
+                if (!rb.isKinematic)
+                    rb.linearVelocity = -transform.up * ejectDownwardForce;
             }
 
             // Audio & Haptics

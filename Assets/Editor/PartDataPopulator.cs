@@ -107,7 +107,7 @@ namespace VRWeaponSimulator.Editor
                 categoryLine = category,
                 prefab = AssetDatabase.LoadAssetAtPath<GameObject>($"{WeaponsFolder}/{id}.prefab"),
                 hasDetachableMagazine = hasMag,
-                spawnPosition = new Vector3(0.0f, 1.16f, 0.80f),
+                spawnPosition = new Vector3(-0.10f, 1.32f, 0.80f),
                 spawnEulerAngles = new Vector3(0f, 90f, 0f)
             };
         }
@@ -135,18 +135,37 @@ namespace VRWeaponSimulator.Editor
                     changed = true;
                 }
 
-                // Sync Rigidbody mass to sum of PartData weights
+                // Sync Rigidbody mass to sum of PartData weights, disable throwOnDetach on kinematic parts,
+                // and remove unintended WeaponSecondaryGrip from Pistol_G_BarrelGuard
                 var wb = root.GetComponent<WeaponBase>();
                 if (wb != null)
                 {
                     wb.AutoCollectParts();
                     foreach (var p in wb.allParts)
                     {
-                        if (p != null && p.data != null && p.TryGetComponent<Rigidbody>(out var rb))
+                        if (p == null) continue;
+
+                        if (p.data != null && p.TryGetComponent<Rigidbody>(out var rb))
                         {
                             if (!Mathf.Approximately(rb.mass, p.data.weight))
                             {
                                 rb.mass = Mathf.Max(0.05f, p.data.weight);
+                                changed = true;
+                            }
+                        }
+
+                        if (p.TryGetComponent<UnityEngine.XR.Interaction.Toolkit.Interactables.XRGrabInteractable>(out var grab) && grab.throwOnDetach)
+                        {
+                            grab.throwOnDetach = false;
+                            changed = true;
+                        }
+
+                        if (p.name == "Pistol_G_BarrelGuard")
+                        {
+                            var strayGrip = p.GetComponent<WeaponSecondaryGrip>();
+                            if (strayGrip != null)
+                            {
+                                Object.DestroyImmediate(strayGrip);
                                 changed = true;
                             }
                         }

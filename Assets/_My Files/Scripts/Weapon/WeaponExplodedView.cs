@@ -1,11 +1,12 @@
-using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.XR.Interaction.Toolkit.Interactables;
+using UnityEngine.XR.Interaction.Toolkit.Interactors;
 
 namespace VRWeaponSimulator
 {
     /// <summary>
     /// Smoothly explodes all weapon parts outward along logical disassembly axes with
-    /// optional blueprint guide lines, suspending socket auto-snap while active.
+    /// pooled blueprint guide lines, cleanly detaching/re-attaching sockets around transitions.
     /// </summary>
     public class WeaponExplodedView : MonoBehaviour
     {
@@ -17,6 +18,7 @@ namespace VRWeaponSimulator
 
         private WeaponBase _weaponBase;
         private bool _isExploded;
+        private bool _needsReattach;
         private float _currentAmount;
         private WeaponSocket[] _sockets;
         private Vector3[] _explodeOffsetsLocal;
@@ -28,6 +30,20 @@ namespace VRWeaponSimulator
         private void Awake()
         {
             _weaponBase = GetComponent<WeaponBase>();
+        }
+
+        private void OnDisable()
+        {
+            SetGuideLinesVisible(false);
+
+            // Guard cleanup when weapon is switched/deactivated mid-transition
+            if (_isExploded || _currentAmount > 0f || _needsReattach)
+            {
+                _isExploded = false;
+                _currentAmount = 0f;
+                _needsReattach = false;
+                SuspendSockets(false);
+            }
         }
 
         private void OnDestroy()
@@ -53,28 +69,61 @@ namespace VRWeaponSimulator
 
             if (_isExploded)
             {
+                _needsReattach = false;
                 PrepareExplodedOffsets();
                 SuspendSockets(true);
 
-                // Detach from sockets so parts can freely animate outward
+                // Properly exit socket selections so XRI tracking does not fight the animation
                 for (int i = 0; i < _sockets.Length; i++)
                 {
                     var s = _sockets[i];
                     if (s == null) continue;
+
+                    if (s.hasSelection && s.interactionManager != null && s.interactablesSelected.Count > 0)
+                    {
+                        var selected = s.interactablesSelected[0];
+                        if (selected != null)
+                            s.interactionManager.SelectExit((IXRSelectInteractor)s, selected);
+                    }
+
                     if (s.expectedPart != null && s.expectedPart.TryGetComponent<Rigidbody>(out var rb))
                     {
-                        rb.linearVelocity = Vector3.zero;
-                        rb.angularVelocity = Vector3.zero;
+                        if (!rb.isKinematic)
+                        {
+                            rb.linearVelocity = Vector3.zero;
+                            rb.angularVelocity = Vector3.zero;
+                        }
                         rb.isKinematic = true;
                     }
                 }
             }
             else
             {
+                _needsReattach = true;
                 SetGuideLinesVisible(false);
             }
 
             WeaponSoundManager.PlayFromProfile(_weaponBase.audioProfile, _isExploded ? WeaponSoundType.RackBack : WeaponSoundType.RackForward, transform.position, 0.65f);
+        }
+
+        /// <summary>
+        /// Immediately cancels any active explosion or collapse transition (e.g., before FieldStrip or AssembleAllParts).
+        /// </summary>
+        public void CancelExplodedView(bool reattach = false)
+        {
+            if (_weaponBase == null)
+                _weaponBase = GetComponent<WeaponBase>();
+
+            _sockets ??= _weaponBase != null ? _weaponBase.GetSockets() : null;
+            _isExploded = false;
+            _currentAmount = 0f;
+            _needsReattach = false;
+            SetGuideLinesVisible(false);
+
+            if (reattach)
+                ReattachPartsToSockets();
+            else
+                SuspendSockets(false);
         }
 
         private void Update()
@@ -84,7 +133,12 @@ namespace VRWeaponSimulator
             float target = _isExploded ? 1f : 0f;
             if (Mathf.Approximately(_currentAmount, target))
             {
-                if (!_isExploded && _sockets.Length > 0 && _sockets[0] != null && _sockets[0].IsInteractionSuspended)
+                if (!_isExploded && _needsReattach)
+                {
+                    _needsReattach = false;
+                    CompleteCollapse();
+                }
+                else if (!_isExploded && _sockets.Length > 0 && _sockets[0] != null && _sockets[0].IsInteractionSuspended)
                 {
                     SuspendSockets(false);
                 }
@@ -120,28 +174,95 @@ namespace VRWeaponSimulator
             if (!_isExploded && _currentAmount <= 0.001f)
             {
                 _currentAmount = 0f;
+                _needsReattach = false;
                 SetGuideLinesVisible(false);
+                CompleteCollapse();
+            }
+        }
+
+        private void CompleteCollapse()
+        {
+            // If parts were sent to the tray mid-collapse, do not yank them back onto sockets
+            bool anyInTray = false;
+            if (_sockets != null)
+            {
+                for (int i = 0; i < _sockets.Length; i++)
+                {
+                    var s = _sockets[i];
+                    if (s != null && s.expectedPart != null && s.expectedPart.hasTraySlot)
+                    {
+                        anyInTray = true;
+                        break;
+                    }
+                }
+            }
+
+            if (anyInTray)
                 SuspendSockets(false);
+            else
+                ReattachPartsToSockets();
+        }
+
+        private void ReattachPartsToSockets()
+        {
+            if (_sockets == null) return;
+
+            for (int i = 0; i < _sockets.Length; i++)
+            {
+                var s = _sockets[i];
+                if (s == null) continue;
+                s.ResetRecycleCooldown();
+                s.SetInteractionSuspended(false);
+            }
+
+            for (int i = 0; i < _sockets.Length; i++)
+            {
+                var s = _sockets[i];
+                if (s == null || s.expectedPart == null) continue;
+
+                s.expectedPart.transform.SetPositionAndRotation(s.transform.position, s.transform.rotation);
+                if (s.expectedPart.TryGetComponent<Rigidbody>(out var rb))
+                {
+                    if (!rb.isKinematic)
+                    {
+                        rb.linearVelocity = Vector3.zero;
+                        rb.angularVelocity = Vector3.zero;
+                    }
+                    rb.isKinematic = true;
+                }
+            }
+
+            // Multi-pass SelectEnter so prerequisites attach before dependent parts in RealisticArmorer mode
+            int maxPasses = Mathf.Max(1, _sockets.Length);
+            for (int pass = 0; pass < maxPasses; pass++)
+            {
+                bool attachedAny = false;
+                for (int i = 0; i < _sockets.Length; i++)
+                {
+                    var s = _sockets[i];
+                    if (s == null || s.hasSelection || s.expectedPart == null || s.interactionManager == null) continue;
+
+                    var grab = s.expectedPart.GrabInteractable != null
+                        ? s.expectedPart.GrabInteractable
+                        : s.expectedPart.GetComponent<XRGrabInteractable>();
+                    if (grab == null || !s.CanSelect((IXRSelectInteractable)grab)) continue;
+
+                    s.interactionManager.SelectEnter((IXRSelectInteractor)s, (IXRSelectInteractable)grab);
+                    if (s.hasSelection)
+                        attachedAny = true;
+                }
+                if (!attachedAny)
+                    break;
             }
         }
 
         private void PrepareExplodedOffsets()
         {
-            _explodeOffsetsLocal = new Vector3[_sockets.Length];
-            CleanupGuideLines();
+            if (_explodeOffsetsLocal == null || _explodeOffsetsLocal.Length != _sockets.Length)
+                _explodeOffsetsLocal = new Vector3[_sockets.Length];
 
             if (showGuideLines)
-            {
-                var shader = Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Sprites/Default");
-                if (shader != null)
-                {
-                    _lineMaterial = new Material(shader);
-                    if (_lineMaterial.HasProperty("_BaseColor"))
-                        _lineMaterial.SetColor("_BaseColor", guideLineColor);
-                    _lineMaterial.color = guideLineColor;
-                }
-                _guideLines = new LineRenderer[_sockets.Length];
-            }
+                EnsureGuideLinesPool();
 
             for (int i = 0; i < _sockets.Length; i++)
             {
@@ -160,23 +281,65 @@ namespace VRWeaponSimulator
                     dir = Vector3.up;
 
                 _explodeOffsetsLocal[i] = dir.normalized * (0.75f + (i % 3) * 0.22f);
+            }
+        }
 
-                if (showGuideLines)
+        private void EnsureGuideLinesPool()
+        {
+            if (_lineMaterial == null)
+            {
+                var shader = Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Sprites/Default");
+                if (shader != null)
+                {
+                    _lineMaterial = new Material(shader);
+                    if (_lineMaterial.HasProperty("_BaseColor"))
+                        _lineMaterial.SetColor("_BaseColor", guideLineColor);
+                    _lineMaterial.color = guideLineColor;
+                }
+            }
+            else
+            {
+                if (_lineMaterial.HasProperty("_BaseColor"))
+                    _lineMaterial.SetColor("_BaseColor", guideLineColor);
+                _lineMaterial.color = guideLineColor;
+            }
+
+            if (_guideLines != null && _guideLines.Length != _sockets.Length)
+            {
+                for (int i = 0; i < _guideLines.Length; i++)
+                {
+                    if (_guideLines[i] != null)
+                        Destroy(_guideLines[i].gameObject);
+                }
+                _guideLines = null;
+            }
+
+            _guideLines ??= new LineRenderer[_sockets.Length];
+
+            for (int i = 0; i < _sockets.Length; i++)
+            {
+                var s = _sockets[i];
+                if (s == null) continue;
+
+                var lr = _guideLines[i];
+                if (lr == null)
                 {
                     var lineGo = new GameObject($"BlueprintLine_{s.name}");
                     lineGo.transform.SetParent(transform, false);
-                    var lr = lineGo.AddComponent<LineRenderer>();
+                    lr = lineGo.AddComponent<LineRenderer>();
                     lr.positionCount = 2;
                     lr.startWidth = 0.0025f;
                     lr.endWidth = 0.0025f;
                     lr.useWorldSpace = true;
                     lr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                     lr.receiveShadows = false;
-                    if (_lineMaterial != null) lr.sharedMaterial = _lineMaterial;
-                    lr.startColor = guideLineColor;
-                    lr.endColor = guideLineColor;
                     _guideLines[i] = lr;
                 }
+
+                if (_lineMaterial != null) lr.sharedMaterial = _lineMaterial;
+                lr.startColor = guideLineColor;
+                lr.endColor = guideLineColor;
+                lr.enabled = false;
             }
         }
 

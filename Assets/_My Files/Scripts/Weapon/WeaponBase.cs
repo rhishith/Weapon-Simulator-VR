@@ -128,7 +128,7 @@ namespace VRWeaponSimulator
 
         private void Update()
         {
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
+#if UNITY_EDITOR || DEBUG
             // Fallback keyboard testing shortcut (E)
             if (Keyboard.current != null && Keyboard.current.eKey.wasPressedThisFrame)
             {

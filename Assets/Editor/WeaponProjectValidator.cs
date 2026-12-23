@@ -3,7 +3,10 @@ using System.Collections.Generic;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
 using UnityEngine.UI;
+using UnityEngine.XR.Interaction.Toolkit.Interactables;
 using VRWeaponSimulator.UI;
 
 namespace VRWeaponSimulator.Editor
@@ -18,6 +21,8 @@ namespace VRWeaponSimulator.Editor
         private const string PartDataFolder = "Assets/_My Files/Part Data";
         private const string CatalogPath = "Assets/_My Files/Scriptable Objects/WeaponCatalog.asset";
         private const string MainScenePath = "Assets/_My Files/Scenes/Main.unity";
+        private const string VolumeProfilePath = "Assets/_My Files/Materials/WorkbenchVolumeProfile.asset";
+        private const string GhostMatPath = "Assets/_My Files/Materials/M_Ghost.mat";
 
         [MenuItem("Tools/Weapon Simulator/Run Validation Checks")]
         public static void RunAllChecks()
@@ -26,6 +31,7 @@ namespace VRWeaponSimulator.Editor
             int checkedWeapons = CheckWeaponPrefabs(errors);
             int checkedParts = CheckPartDataAssets(errors);
             int checkedCatalog = CheckWeaponCatalog(errors);
+            CheckVisualAssets(errors);
             int checkedButtons = CheckMainSceneWiring(errors);
 
             if (errors.Count > 0)
@@ -73,7 +79,14 @@ namespace VRWeaponSimulator.Editor
                 foreach (var s in sockets)
                 {
                     if (s.expectedPart == null) errors.Add($"{prefab.name}/{s.name}: null expectedPart.");
-                    else if (s.expectedPart.data == null) errors.Add($"{prefab.name}/{s.expectedPart.name}: null PartData.");
+                    else
+                    {
+                        if (s.expectedPart.data == null) errors.Add($"{prefab.name}/{s.expectedPart.name}: null PartData.");
+                        if (s.expectedPart.TryGetComponent<XRGrabInteractable>(out var grab) && grab.throwOnDetach)
+                            errors.Add($"{prefab.name}/{s.expectedPart.name}: XRGrabInteractable.throwOnDetach should be false.");
+                        if (s.expectedPart.name == "Pistol_G_BarrelGuard" && s.expectedPart.GetComponent<WeaponSecondaryGrip>() != null)
+                            errors.Add($"{prefab.name}/{s.expectedPart.name}: unexpected WeaponSecondaryGrip present.");
+                    }
                     if (s.ghostMesh == null) errors.Add($"{prefab.name}/{s.name}: null ghostMesh.");
                 }
 
@@ -131,6 +144,46 @@ namespace VRWeaponSimulator.Editor
             return catalog.weapons.Count;
         }
 
+        private static void CheckVisualAssets(List<string> errors)
+        {
+            var profile = AssetDatabase.LoadAssetAtPath<VolumeProfile>(VolumeProfilePath);
+            if (profile == null)
+            {
+                errors.Add($"Missing VolumeProfile at {VolumeProfilePath}.");
+            }
+            else
+            {
+                if (profile.components == null || profile.components.Count == 0)
+                    errors.Add("WorkbenchVolumeProfile has no components.");
+                else
+                {
+                    for (int i = 0; i < profile.components.Count; i++)
+                    {
+                        if (profile.components[i] == null)
+                            errors.Add($"WorkbenchVolumeProfile has null component at index {i}.");
+                    }
+                }
+
+                if (!profile.TryGet<Tonemapping>(out var tm) || tm == null)
+                    errors.Add("WorkbenchVolumeProfile missing non-null Tonemapping component.");
+                if (!profile.TryGet<Bloom>(out var bloom) || bloom == null)
+                    errors.Add("WorkbenchVolumeProfile missing non-null Bloom component.");
+            }
+
+            var ghostMat = AssetDatabase.LoadAssetAtPath<Material>(GhostMatPath);
+            if (ghostMat == null)
+            {
+                errors.Add($"Missing ghost material at {GhostMatPath}.");
+            }
+            else
+            {
+                if (ghostMat.shader == null || ghostMat.shader.name != "WeaponSimulator/GhostFresnel")
+                    errors.Add($"M_Ghost.mat shader is '{(ghostMat.shader != null ? ghostMat.shader.name : "null")}', expected 'WeaponSimulator/GhostFresnel'.");
+                if (!ghostMat.HasProperty("_BaseColor") || ghostMat.GetColor("_BaseColor").a <= 0.1f)
+                    errors.Add("M_Ghost.mat _BaseColor.a must be > 0.1f.");
+            }
+        }
+
         private static int CheckMainSceneWiring(List<string> errors)
         {
             EditorSceneManager.OpenScene(MainScenePath, OpenSceneMode.Single);
@@ -140,11 +193,28 @@ namespace VRWeaponSimulator.Editor
             if (hud.weaponCatalog == null) errors.Add("WorkbenchHUD.weaponCatalog is null.");
             if (hud.partsTray == null) errors.Add("WorkbenchHUD.partsTray is null.");
             if (hud.tutorialController == null) errors.Add("WorkbenchHUD.tutorialController is null.");
+            if (hud.challengeController == null) errors.Add("WorkbenchHUD.challengeController is null.");
+            if (hud.comfortSettings == null) errors.Add("WorkbenchHUD.comfortSettings is null.");
             if (hud.explodedButtonText == null) errors.Add("WorkbenchHUD.explodedButtonText is null.");
             if (hud.tutorialButtonText == null) errors.Add("WorkbenchHUD.tutorialButtonText is null.");
+            if (hud.challengeButtonText == null) errors.Add("WorkbenchHUD.challengeButtonText is null.");
 
-            if (UnityEngine.Object.FindAnyObjectByType<WeaponPartsTray>() == null)
+            var tray = UnityEngine.Object.FindAnyObjectByType<WeaponPartsTray>();
+            if (tray == null)
                 errors.Add("Main.unity missing WeaponPartsTray.");
+            else if (tray.transform.position.y < 1.14f || tray.transform.position.y > 1.18f)
+                errors.Add($"WorkbenchPartsTray Y={tray.transform.position.y:F3} out of expected range [1.14, 1.18].");
+
+            var allWeapons = UnityEngine.Object.FindObjectsByType<WeaponBase>(FindObjectsInactive.Include);
+            if (allWeapons.Length != 1)
+                errors.Add($"Expected 1 WeaponBase in Main.unity (no inactive duplicates), found {allWeapons.Length}.");
+
+            var arC = GameObject.Find("AR_C");
+            if (arC == null)
+                errors.Add("Main.unity missing active AR_C.");
+            else if (arC.transform.position.y < 1.30f)
+                errors.Add($"AR_C Y={arC.transform.position.y:F3} must be >= 1.30f (above autopsy_table 1.144m).");
+
             if (UnityEngine.Object.FindAnyObjectByType<WeaponDropRecovery>() == null)
                 errors.Add("Main.unity missing WeaponDropRecovery.");
             if (GameObject.Find("WorkbenchKeyLight") == null)

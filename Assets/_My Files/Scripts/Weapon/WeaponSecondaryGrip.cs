@@ -132,7 +132,15 @@ namespace VRWeaponSimulator
                 Vector3 targetForward = (_secondaryHand.transform.position - pivot).normalized;
                 if (targetForward.sqrMagnitude > 0.001f)
                 {
-                    Quaternion targetRotation = Quaternion.LookRotation(targetForward, mainHand.transform.up);
+                    Vector3 up = mainHand.transform.up;
+                    if (Mathf.Abs(Vector3.Dot(targetForward, up)) > 0.98f)
+                    {
+                        up = Mathf.Abs(Vector3.Dot(targetForward, mainHand.transform.right)) <= 0.98f
+                            ? mainHand.transform.right
+                            : Vector3.up;
+                    }
+
+                    Quaternion targetRotation = Quaternion.LookRotation(targetForward, up);
                     if (!_hasSmoothedRotation)
                     {
                         _smoothedRotation = weaponBase.transform.rotation;

@@ -9,14 +9,25 @@ namespace VRWeaponSimulator
     /// </summary>
     public static class WeaponHaptics
     {
+        public static float GlobalScale { get; set; } = 1f;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStatics()
+        {
+            GlobalScale = 1f;
+        }
+
         /// <summary>
         /// Sends a haptic impulse to the specified interactor (if it supports input haptics).
         /// </summary>
         public static void SendImpulse(IXRInteractor interactor, float amplitude, float duration)
         {
+            float scaled = Mathf.Clamp01(amplitude * Mathf.Clamp01(GlobalScale));
+            if (scaled <= 0.0001f) return;
+
             if (interactor is XRBaseInputInteractor inputInteractor)
             {
-                inputInteractor.SendHapticImpulse(Mathf.Clamp01(amplitude), Mathf.Max(0.01f, duration));
+                inputInteractor.SendHapticImpulse(scaled, Mathf.Max(0.01f, duration));
             }
         }
 
