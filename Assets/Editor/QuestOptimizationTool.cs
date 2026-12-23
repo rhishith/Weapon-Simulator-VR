@@ -80,7 +80,7 @@ namespace VRWeaponSimulator.Editor
                 EditorSceneManager.OpenScene(MainScenePath, OpenSceneMode.Single);
 
             int marked = 0;
-            var allObjects = UnityEngine.Object.FindObjectsByType<Transform>(FindObjectsSortMode.None);
+            var allObjects = UnityEngine.Object.FindObjectsByType<Transform>();
             foreach (var t in allObjects)
             {
                 if (t == null || t.GetComponentInParent<WeaponBase>() != null) continue;

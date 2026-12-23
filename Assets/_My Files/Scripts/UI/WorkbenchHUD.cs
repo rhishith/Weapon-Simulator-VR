@@ -34,6 +34,7 @@ namespace VRWeaponSimulator.UI
         public WeaponTutorialController tutorialController;
         public ArmorerChallengeController challengeController;
         public ComfortSettingsPanel comfortSettings;
+        public WeaponMRModeController mrModeController;
         public GameObject comfortPanel;
 
         [Header("Header UI")]
@@ -58,6 +59,9 @@ namespace VRWeaponSimulator.UI
         public TMP_Text tutorialButtonText;
         public TMP_Text challengeButtonText;
         public TMP_Text comfortButtonText;
+        public TMP_Text xrayButtonText;
+        public TMP_Text slowMoButtonText;
+        public TMP_Text mrModeButtonText;
 
         [Header("Weapon Tab Buttons")]
         public List<Button> weaponTabButtons = new List<Button>();
@@ -108,6 +112,9 @@ namespace VRWeaponSimulator.UI
 
             if (comfortSettings == null)
                 comfortSettings = GetComponent<ComfortSettingsPanel>();
+
+            if (mrModeController == null)
+                mrModeController = GetComponent<WeaponMRModeController>();
 
             if (comfortSettings != null)
             {
@@ -208,6 +215,9 @@ namespace VRWeaponSimulator.UI
             BindActionButtonByName("Btn_Tutorial", ToggleTutorial);
             BindActionButtonByName("Btn_Challenge", ToggleChallenge);
             BindActionButtonByName("Btn_Comfort", ToggleComfortPanel);
+            BindActionButtonByName("Btn_XRay", ToggleXRay);
+            BindActionButtonByName("Btn_SlowMo", ToggleSlowMotion);
+            BindActionButtonByName("Btn_MRMode", ToggleMRMode);
         }
 
         private Button BindActionButtonByName(string objectName, UnityEngine.Events.UnityAction action)
@@ -462,6 +472,26 @@ namespace VRWeaponSimulator.UI
             {
                 bool open = comfortPanel != null && comfortPanel.activeSelf;
                 comfortButtonText.text = open ? "CLOSE COMFORT" : "COMFORT / AUDIO";
+            }
+
+            if (xrayButtonText != null)
+            {
+                var xray = targetWeapon.GetComponent<WeaponXRayController>();
+                bool active = xray != null && xray.IsXRayActive;
+                xrayButtonText.text = active ? "X-RAY: ON" : "X-RAY: OFF";
+            }
+
+            if (slowMoButtonText != null)
+            {
+                var xray = targetWeapon.GetComponent<WeaponXRayController>();
+                bool slow = xray != null && xray.IsSlowMotionActive;
+                slowMoButtonText.text = slow ? "SLOW-MO: 0.25x" : "SLOW-MO: 1x";
+            }
+
+            if (mrModeButtonText != null)
+            {
+                bool mr = mrModeController != null && mrModeController.IsMREnabled;
+                mrModeButtonText.text = mr ? "MR: ON" : "MR: OFF";
             }
 
             if (_ejectMagButton != null)
@@ -975,6 +1005,43 @@ namespace VRWeaponSimulator.UI
         {
             if (comfortSettings == null) return;
             comfortSettings.ResetDefaults();
+        }
+
+        public void ToggleXRay()
+        {
+            if (targetWeapon == null) return;
+
+            var xray = targetWeapon.GetComponent<WeaponXRayController>();
+            if (xray == null)
+                xray = targetWeapon.gameObject.AddComponent<WeaponXRayController>();
+
+            xray.ToggleXRay();
+            UpdateDisplay();
+        }
+
+        public void ToggleSlowMotion()
+        {
+            if (targetWeapon == null) return;
+
+            var xray = targetWeapon.GetComponent<WeaponXRayController>();
+            if (xray == null)
+                xray = targetWeapon.gameObject.AddComponent<WeaponXRayController>();
+
+            xray.ToggleSlowMotion();
+            UpdateDisplay();
+        }
+
+        public void ToggleMRMode()
+        {
+            if (mrModeController == null)
+            {
+                mrModeController = GetComponent<WeaponMRModeController>();
+                if (mrModeController == null)
+                    mrModeController = gameObject.AddComponent<WeaponMRModeController>();
+            }
+
+            mrModeController.ToggleMRMode();
+            UpdateDisplay();
         }
 
         public void CycleGhostMode()

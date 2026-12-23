@@ -48,7 +48,14 @@ This file tracks every completed milestone, current verification results, and re
 - [x] Quest optimization pass (`Assets/Editor/QuestOptimizationTool.cs`): **73** Android `ASTC 6x6` (1024px) texture overrides on `Morgue Room PBR` + **91** static room prop objects marked `BatchingStatic | ContributeGI` in `Main.unity`
 - [x] Built playable **`WorkbenchAttachmentRack`** (`Assets/Editor/AttachmentRackBuilder.cs`) on the left end of `autopsy_table` at `(-2.04, 1.150, 0.80)` with **8 curated grab-and-snap attachments** (`Optic_RedDot_A`, `Optic_Holo_B`, `Muzzle_Suppressor_A`, `Muzzle_Brake_A`, `Grip_Forward_A`, `Bipod_A`, `Laser_Tactical_Right`, `Light_Tactical_Left`)
 - [x] Extended `WeaponDropRecovery.cs` to also recover dropped `WeaponAttachment`s (skipping held/attached ones)
-- [x] Re-validated all updates via Unity `6000.7.0f1` CLI (`WeaponProjectValidator.RunAllChecks` — `EXIT_CODE=0`, `Weapons=9, PartData=84, CatalogEntries=9, PersistentUIButtons=28`)
+- [x] Pinned `com.coplaydev.unity-mcp` in `Packages/manifest.json` from `#main` to exact lockfile hash `#4ce7dd3cc54e37e2ed6dc59cb5a047f3dccb3f50`
+- [x] X-Ray / Cutaway shader (`Assets/_My Files/Shaders/XRayCutaway.shader`, `Assets/_My Files/Materials/M_XRay.mat`) + `WeaponXRayController` (with `0.25x` slow-motion toggle) wired on all **9 weapon prefabs** (`Assets/Editor/XRaySetupTool.cs`)
+- [x] Interactive Firing Test Mode (`WeaponFiringController`, `ReactiveTarget`, `FiringRangeBuilder`) wired on all **9 weapon prefabs** + 3-target `TestTargetGallery` in `Main.unity`
+- [x] Physical `MagReleaseCatch` (8 mag-fed weapons; skipped on `ShotGun_E`) & `BoltCatchPaddle` (all 9 weapons) trigger interactables added via `Assets/Editor/PhysicalControlsBuilder.cs`
+- [x] Mixed Reality (Passthrough) workbench mode (`WeaponMRModeController`) attached to `WorkbenchHUD`
+- [x] Added **X-Ray**, **Slow-Mo**, and **MR Mode** buttons with persistent `UnityEventTools` bindings in `WorkbenchHUD` (`ComfortPanel` -> `Row_Tools`)
+- [x] Added `Assets/Editor/LightmapBakeTool.cs` (`Tools/Weapon Simulator/Bake Main Scene Lightmaps`) ready for interactive baking in Unity Editor (skipped slow CPU headless bake)
+- [x] Re-validated all updates via Unity `6000.7.0f1` CLI (`WeaponProjectValidator.RunAllChecks` — `EXIT_CODE=0`, `Weapons=9, PartData=84, CatalogEntries=9, PersistentUIButtons=31`)
 
 ---
 
@@ -60,21 +67,21 @@ This file tracks every completed milestone, current verification results, and re
   - `Packages/manifest.json` & `Packages/packages-lock.json` (`com.unity.pipeline: 1.2.0`)
   - `ProjectSettings/ProjectAuditorSettings.asset`, `ProjectSettings/QualitySettings.asset`
   - Untracked `.agents/`, `.claude/skills/`, `.github/`
-- [ ] **Pin `com.coplaydev.unity-mcp`** in `Packages/manifest.json` (currently points to `#main`)
+- [x] **Pin `com.coplaydev.unity-mcp`** in `Packages/manifest.json` (pinned to `#4ce7dd3cc54e37e2ed6dc59cb5a047f3dccb3f50`; leave unstaged until deciding on `com.unity.pipeline: 1.2.0` in the same file)
 
 ### Assets & Hardware QA Required
 - [ ] **Real firearm foley audio clips (`.wav`/`.ogg`):** Drop licensed clips into the 5 `WeaponAudioProfile` assets under `Assets/_My Files/Scriptable Objects/AudioProfiles/` (empty banks automatically fall back to procedural audio)
-- [ ] **Physical `MagazineReleaseButton` / `WeaponBoltCatch` mesh buttons** (optional; controller **A/X**, **B/Y**, and HUD buttons already work)
-- [ ] **Baked lighting / lightmaps** for `Main.unity` (run Unity Lighting window bake after confirming final prop layout)
+- [x] **Physical `MagazineReleaseButton` / `WeaponBoltCatch` mesh buttons** (added as `MagReleaseCatch` / `BoltCatchPaddle` trigger interactables on all 9 weapons)
+- [ ] **Baked lighting / lightmaps** for `Main.unity` (run `Tools/Weapon Simulator/Bake Main Scene Lightmaps` via `LightmapBakeTool.cs` in Unity Editor after confirming final prop layout)
 - [ ] **In-headset / Quest manual QA:**
   - Verify `WorkbenchHUD` facing & text readability at `1.22m`
   - Tune `GhostFresnel` pulse speed/alpha and `WeaponPartsTray` slot offsets visually
   - Test `ComfortPanel` sliders, snap/smooth turn, and seated/standing height
   - Build Android IL2CPP ARM64 APK and profile **72 / 90 Hz** frame timing on Meta Quest
 
-### Optional Tier-2 Expansions (Not Started)
-- [ ] Interactive firing range (trigger squeeze, ammo counter, bullet prefabs from `Assets/Packages/.../Bullets`, recoil, brass ejection, targets)
-- [ ] X-ray / cutaway internal mechanism slow-motion view
+### Optional Tier-2 Expansions
+- [x] Interactive firing range (trigger squeeze, ammo counter, tracers, muzzle flash, recoil, reactive steel targets)
+- [x] X-ray / cutaway internal mechanism slow-motion view (`0.25x`)
 - [ ] Physical takedown pins & armorer punch/oil tools
-- [ ] Mixed Reality (Passthrough) desk workbench mode (using already-installed `AR Foundation` + `Android XR OpenXR`)
+- [x] Mixed Reality (Passthrough) desk workbench mode (using already-installed `AR Foundation` + `Android XR OpenXR`)
 - [ ] Hand-tracking grip/pinch pose refinement (`com.unity.xr.hands`)

@@ -105,6 +105,7 @@ namespace VRWeaponSimulator.Editor
             hudComp.tutorialController = hudGo.AddComponent<WeaponTutorialController>();
             hudComp.challengeController = hudGo.AddComponent<ArmorerChallengeController>();
             hudComp.comfortSettings = hudGo.AddComponent<ComfortSettingsPanel>();
+            hudComp.mrModeController = hudGo.AddComponent<WeaponMRModeController>();
             hudComp.availableWeaponPrefabs = weaponPrefabs;
             hudComp.weaponSpawnPosition = WorkbenchScenePolish.RecommendedWeaponSpawnPos;
             hudComp.weaponSpawnEulerAngles = new Vector3(0f, 90f, 0f);
@@ -395,45 +396,69 @@ namespace VRWeaponSimulator.Editor
             SetAnchors(border.GetComponent<RectTransform>(), 0f, 0f, 1f, 1f, Vector2.zero, Vector2.zero);
 
             var title = CreateText(panel.transform, "ComfortTitle", "COMFORT & AUDIO SETTINGS", font, 13, FontStyles.Bold, new Color(0.00f, 0.90f, 1.00f), TextAlignmentOptions.Left);
-            SetAnchors(title.rectTransform, 0.05f, 0.86f, 0.80f, 0.96f, Vector2.zero, Vector2.zero);
+            SetAnchors(title.rectTransform, 0.05f, 0.87f, 0.80f, 0.97f, Vector2.zero, Vector2.zero);
 
             var btnClose = CreateButton(panel.transform, "Btn_ComfortClose", "X", roundSprite, font, 13, new Color(0.65f, 0.20f, 0.20f, 0.9f), Color.white);
-            SetAnchors(btnClose.GetComponent<RectTransform>(), 0.84f, 0.86f, 0.96f, 0.96f, Vector2.zero, Vector2.zero);
+            SetAnchors(btnClose.GetComponent<RectTransform>(), 0.84f, 0.87f, 0.96f, 0.97f, Vector2.zero, Vector2.zero);
             UnityEventTools.AddPersistentListener(btnClose.onClick, hud.ToggleComfortPanel);
 
             // Row 1: Master Volume
             comfort.masterVolumeLabel = BuildStepperRow(
-                panel.transform, "Row_Volume", "MASTER VOLUME", "100%", 0.67f, 0.81f,
+                panel.transform, "Row_Volume", "MASTER VOLUME", "100%", 0.72f, 0.84f,
                 roundSprite, font,
                 "Btn_VolDown", hud.AdjustMasterVolume, -0.1f,
                 "Btn_VolUp", hud.AdjustMasterVolume, 0.1f);
 
             // Row 2: Haptics Scale
             comfort.hapticsScaleLabel = BuildStepperRow(
-                panel.transform, "Row_Haptics", "HAPTICS SCALE", "100%", 0.50f, 0.64f,
+                panel.transform, "Row_Haptics", "HAPTICS SCALE", "100%", 0.58f, 0.70f,
                 roundSprite, font,
                 "Btn_HapticsDown", hud.AdjustHapticsScale, -0.1f,
                 "Btn_HapticsUp", hud.AdjustHapticsScale, 0.1f);
 
             // Row 3: Turn Mode
             var turnLabel = CreateText(panel.transform, "Lbl_TurnMode", "TURN MODE", font, 12, FontStyles.Bold, new Color(0.75f, 0.84f, 0.92f), TextAlignmentOptions.Left);
-            SetAnchors(turnLabel.rectTransform, 0.05f, 0.33f, 0.45f, 0.47f, Vector2.zero, Vector2.zero);
+            SetAnchors(turnLabel.rectTransform, 0.05f, 0.44f, 0.45f, 0.56f, Vector2.zero, Vector2.zero);
 
             var btnTurn = CreateButton(panel.transform, "Btn_TurnMode", "SNAP TURN", roundSprite, font, 12, new Color(0.14f, 0.42f, 0.68f, 0.9f), Color.white);
-            SetAnchors(btnTurn.GetComponent<RectTransform>(), 0.48f, 0.33f, 0.95f, 0.47f, Vector2.zero, Vector2.zero);
+            SetAnchors(btnTurn.GetComponent<RectTransform>(), 0.48f, 0.44f, 0.95f, 0.56f, Vector2.zero, Vector2.zero);
             UnityEventTools.AddPersistentListener(btnTurn.onClick, hud.ToggleSnapTurn);
             comfort.snapTurnLabel = btnTurn.GetComponentInChildren<TMP_Text>();
 
             // Row 4: Rig Height Offset
             comfort.heightOffsetLabel = BuildStepperRow(
-                panel.transform, "Row_Height", "RIG HEIGHT", "0.00 m", 0.17f, 0.30f,
+                panel.transform, "Row_Height", "RIG HEIGHT", "0.00 m", 0.30f, 0.42f,
                 roundSprite, font,
                 "Btn_HeightDown", hud.AdjustHeightOffset, -0.05f,
                 "Btn_HeightUp", hud.AdjustHeightOffset, 0.05f);
 
-            // Row 5: Reset Defaults
+            // Row 5: Tier-2 Tools (X-Ray / Slow-Mo / MR Mode)
+            GameObject toolsRow = new GameObject("Row_Tools");
+            toolsRow.transform.SetParent(panel.transform, false);
+            SetAnchors(toolsRow.AddComponent<RectTransform>(), 0.05f, 0.15f, 0.95f, 0.27f, Vector2.zero, Vector2.zero);
+            var toolsLayout = toolsRow.AddComponent<HorizontalLayoutGroup>();
+            toolsLayout.spacing = 6f;
+            toolsLayout.childAlignment = TextAnchor.MiddleCenter;
+            toolsLayout.childControlWidth = true;
+            toolsLayout.childControlHeight = true;
+            toolsLayout.childForceExpandWidth = true;
+            toolsLayout.childForceExpandHeight = true;
+
+            var btnXRay = CreateButton(toolsRow.transform, "Btn_XRay", "X-RAY: OFF", roundSprite, font, 11, new Color(0.06f, 0.46f, 0.68f, 0.9f), Color.white);
+            UnityEventTools.AddPersistentListener(btnXRay.onClick, hud.ToggleXRay);
+            hud.xrayButtonText = btnXRay.GetComponentInChildren<TMP_Text>();
+
+            var btnSlowMo = CreateButton(toolsRow.transform, "Btn_SlowMo", "SLOW-MO: 1x", roundSprite, font, 11, new Color(0.38f, 0.26f, 0.66f, 0.9f), Color.white);
+            UnityEventTools.AddPersistentListener(btnSlowMo.onClick, hud.ToggleSlowMotion);
+            hud.slowMoButtonText = btnSlowMo.GetComponentInChildren<TMP_Text>();
+
+            var btnMR = CreateButton(toolsRow.transform, "Btn_MRMode", "MR: OFF", roundSprite, font, 11, new Color(0.10f, 0.56f, 0.42f, 0.9f), Color.white);
+            UnityEventTools.AddPersistentListener(btnMR.onClick, hud.ToggleMRMode);
+            hud.mrModeButtonText = btnMR.GetComponentInChildren<TMP_Text>();
+
+            // Row 6: Reset Defaults
             var btnReset = CreateButton(panel.transform, "Btn_ComfortReset", "RESET DEFAULTS", roundSprite, font, 12, new Color(0.28f, 0.32f, 0.40f, 0.9f), Color.white);
-            SetAnchors(btnReset.GetComponent<RectTransform>(), 0.20f, 0.03f, 0.80f, 0.13f, Vector2.zero, Vector2.zero);
+            SetAnchors(btnReset.GetComponent<RectTransform>(), 0.20f, 0.03f, 0.80f, 0.12f, Vector2.zero, Vector2.zero);
             UnityEventTools.AddPersistentListener(btnReset.onClick, hud.ResetComfortDefaults);
 
             return panel;
