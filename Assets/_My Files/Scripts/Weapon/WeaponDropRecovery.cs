@@ -25,19 +25,24 @@ namespace VRWeaponSimulator
         private void OnTriggerEnter(Collider other)
         {
             var part = other.GetComponentInParent<WeaponPart>();
-            if (part == null) return;
-
-            // Never rip a part out of the player's hand or detach a part currently snapped onto a weapon socket
-            if (part.GrabInteractable != null && part.GrabInteractable.isSelected)
+            if (part != null)
             {
-                var selecting = part.GrabInteractable.interactorsSelecting;
-                for (int i = 0; i < selecting.Count; i++)
-                {
-                    if (selecting[i] is not XRSocketInteractor)
-                        return;
-                }
+                RecoverWeaponPart(part);
                 return;
             }
+
+            var attachment = other.GetComponentInParent<WeaponAttachment>();
+            if (attachment != null)
+            {
+                RecoverAttachment(attachment);
+            }
+        }
+
+        private void RecoverWeaponPart(WeaponPart part)
+        {
+            // Never rip a part out of the player's hand or detach a part currently snapped onto a weapon socket
+            if (part.GrabInteractable != null && part.GrabInteractable.isSelected)
+                return;
 
             Vector3 targetPos;
             Quaternion targetRot = Quaternion.identity;
@@ -71,6 +76,29 @@ namespace VRWeaponSimulator
 
             var weaponBase = part.GetComponentInParent<WeaponBase>();
             WeaponSoundManager.PlayFromProfile(weaponBase != null ? weaponBase.audioProfile : null, WeaponSoundType.Grab, targetPos, 0.35f);
+        }
+
+        private void RecoverAttachment(WeaponAttachment attachment)
+        {
+            if (attachment.IsAttached) return;
+            if (attachment.GrabInteractable != null && attachment.GrabInteractable.isSelected)
+                return;
+
+            Vector3 targetPos = recoveryAnchor != null
+                ? recoveryAnchor.position + new Vector3(Random.Range(-0.14f, 0.14f), 0.09f, Random.Range(-0.08f, 0.08f))
+                : fallbackPosition + new Vector3(Random.Range(-0.14f, 0.14f), 0.09f, Random.Range(-0.08f, 0.08f));
+
+            if (attachment.TryGetComponent<Rigidbody>(out var rb))
+            {
+                if (!rb.isKinematic)
+                {
+                    rb.linearVelocity = Vector3.zero;
+                    rb.angularVelocity = Vector3.zero;
+                }
+            }
+
+            attachment.transform.SetPositionAndRotation(targetPos, Quaternion.identity);
+            WeaponSoundManager.PlayFromProfile(null, WeaponSoundType.Grab, targetPos, 0.35f);
         }
     }
 }

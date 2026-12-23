@@ -46,6 +46,8 @@ This file tracks every completed milestone, current verification results, and re
 - [x] Wired `AttachmentSocket` rail/muzzle/underbarrel/side-rail snap points onto all **9 weapon prefabs** (`Assets/Editor/WeaponAttachmentSocketBuilder.cs`)
 - [x] Created **5 per-class `WeaponAudioProfile` `.asset` files** (`AR`, `Pistol`, `SMG`, `Shotgun`, `Sniper`) under `Assets/_My Files/Scriptable Objects/AudioProfiles/` and assigned them to `WeaponCatalog.asset` + all 9 weapon prefabs
 - [x] Quest optimization pass (`Assets/Editor/QuestOptimizationTool.cs`): **73** Android `ASTC 6x6` (1024px) texture overrides on `Morgue Room PBR` + **91** static room prop objects marked `BatchingStatic | ContributeGI` in `Main.unity`
+- [x] Built playable **`WorkbenchAttachmentRack`** (`Assets/Editor/AttachmentRackBuilder.cs`) on the left end of `autopsy_table` at `(-2.04, 1.150, 0.80)` with **8 curated grab-and-snap attachments** (`Optic_RedDot_A`, `Optic_Holo_B`, `Muzzle_Suppressor_A`, `Muzzle_Brake_A`, `Grip_Forward_A`, `Bipod_A`, `Laser_Tactical_Right`, `Light_Tactical_Left`)
+- [x] Extended `WeaponDropRecovery.cs` to also recover dropped `WeaponAttachment`s (skipping held/attached ones)
 - [x] Re-validated all updates via Unity `6000.7.0f1` CLI (`WeaponProjectValidator.RunAllChecks` — `EXIT_CODE=0`, `Weapons=9, PartData=84, CatalogEntries=9, PersistentUIButtons=28`)
 
 ---
